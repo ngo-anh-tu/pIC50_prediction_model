@@ -156,10 +156,18 @@ family_b:
   # Trọng số GNINA đã pretrain. B2/B3 chỉ có lý do tồn tại vì backbone ĐÃ HỌC trên
   # phức protein-ligand; khởi tạo ngẫu nhiên là tự lừa mình.
   gnina_weights: data/raw/gnina_weights.pt
-  # Tầng 1 gộp embedding qua pose trong cùng receptor. 'max' là quy tắc của S5 và
-  # doc bảo theo S5; 'mean' tránh việc ghép các chiều từ những pose KHÁC NHAU thành
-  # một vector không ứng với pose nào. Đổi thì phải ghi vào báo cáo là đã đổi.
-  pose_aggregate: max
+  # Tầng 1 gộp embedding qua pose trong cùng receptor. CỐ Ý KHÁC S5 ('max'), và
+  # khác biệt này được ghi vào reports/s7_model_b.json mỗi lần chạy.
+  #   1. Với đầu hồi quy affine của B2 (PCA + ridge), trung bình embedding rồi dự
+  #      đoán BẰNG ĐÚNG dự đoán từng pose rồi trung bình — tức chính quy tắc suy
+  #      luận mà S7b đặt ra cho họ B. Đây là một đẳng thức, không phải ưu tiên.
+  #   2. Kỳ vọng của max TĂNG THEO SỐ POSE. Số pose sống sót sau lọc strain khác
+  #      nhau giữa các chất và tương quan với độ linh động phân tử, nên max nhét
+  #      một confound vào đặc trưng.
+  #   3. max do một pose cực trị quyết định -> nhạy với pose xấu lọt qua lọc strain.
+  # Lưu ý: đẳng thức ở (1) chỉ đúng cho PCA + ridge. Đổi sang MLP thì mất.
+  # IFP vẫn dùng max như S5 — khác biệt này CHỈ áp cho embedding.
+  pose_aggregate: mean
   pca_components: 48          # doc S7: giảm chiều xuống 32 đến 64 rồi ridge
   ridge_alphas: [0.1, 1.0, 10.0, 100.0, 1000.0]
   # Doc chỉ nói "chỉ khi B2 thắng B1". Mặc định ở đây CHẶT HƠN MỘT BẬC: đòi CI 95%

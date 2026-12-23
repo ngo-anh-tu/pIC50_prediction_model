@@ -164,6 +164,29 @@ Sáu nhánh của họ A **không phải sáu ứng viên ngang hàng**: chỉ A
 đem dùng được; C, D, E là công cụ chẩn đoán trả lời câu hỏi *vì sao*. Bảng S8 tách
 hai nhóm đó ra. Sáu ứng viên thật: **A, B, F, B1, B2, B3**.
 
+### Một chỗ cố ý làm khác doc: gộp pose cho embedding của B2
+
+Doc S7 nói gộp embedding "đúng quy tắc của S5", tức `max` qua pose.
+`family_b.pose_aggregate` ở đây mặc định **`mean`**, và chỉ cho embedding — IFP vẫn
+dùng `max` như S5. Ba lý do:
+
+1. **Đẳng thức, không phải ưu tiên.** Đầu hồi quy của B2 là PCA cộng ridge, cả hai
+   đều affine. Trung bình embedding rồi dự đoán **bằng đúng** dự đoán từng pose rồi
+   trung bình — tức chính quy tắc suy luận mà S7b đặt ra cho họ B. `max` không giao
+   hoán với bất cứ gì. (Đẳng thức này mất nếu đổi đầu hồi quy sang MLP.)
+2. **`max` nhét một confound vào đặc trưng.** Kỳ vọng của max tăng theo *số* pose,
+   mà số pose sống sót sau lọc strain khác nhau giữa các chất và tương quan với độ
+   linh động phân tử — đúng confound mà Bảng 21 vòng trước đã phải xử lý.
+3. **Nhiễu.** `max` do một pose cực trị quyết định, nên một pose xấu lọt qua lọc
+   strain là đủ kéo cả vector đi.
+
+`max` chỉ đúng khi mỗi chiều là một chỉ báo nhị phân — đó là IFP, và IFP đã trả lời
+câu hỏi "có với tới túi allosteric không" ở nhánh B rồi.
+
+Khác biệt này được ghi vào `reports/s7_model_b.json` mỗi lần chạy, và
+`features/emb_pooled.npz` mang theo quy tắc đã dùng để sinh ra nó: nạp một file gộp
+bằng `max` trong khi config khai `mean` là **lỗi cứng**, không phải cảnh báo.
+
 ## Bốn chỗ có thể sai mà KHÔNG BÁO LỖI
 
 Doc gọi tên loại lỗi này. Pipeline chống lại bằng mã, không bằng kỷ luật:

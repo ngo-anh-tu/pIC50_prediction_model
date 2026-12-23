@@ -209,23 +209,58 @@ def leaked_mids() -> tuple[list[int], str]:
 # B2 — đóng băng backbone, thay đầu hồi quy
 # ===========================================================================
 
-def pool_embeddings(per_receptor, pose_aggregate: str = "max"):
-    """Gộp embedding theo ĐÚNG hai tầng của S5.
+POSE_AGGREGATE_CHOICES = ("mean", "max")
+
+# Khối này đi vào reports/s7_model_b.json mỗi lần chạy, vì nó là một chỗ pipeline
+# CỐ Ý LÀM KHÁC doc và điều đó phải đọc được từ báo cáo chứ không chỉ từ mã nguồn.
+POSE_AGGREGATE_DEVIATION = (
+    "Doc S7 nói gộp pose 'đúng quy tắc của S5', tức max. Pipeline này mặc định "
+    "`mean` CHO RIÊNG EMBEDDING (IFP vẫn dùng max như S5). Ba lý do: (1) với đầu "
+    "hồi quy affine của B2, trung bình embedding rồi dự đoán BẰNG ĐÚNG dự đoán "
+    "từng pose rồi trung bình — tức chính quy tắc suy luận của S7b; (2) kỳ vọng "
+    "của max tăng theo SỐ POSE, mà số pose sống sót sau lọc strain khác nhau giữa "
+    "các chất và tương quan với độ linh động phân tử, nên max nhét một confound "
+    "vào đặc trưng; (3) max do một pose cực trị quyết định nên nhạy với pose xấu "
+    "lọt qua lọc strain."
+)
+
+
+def resolve_pose_aggregate(cfg: dict) -> str:
+    """Đọc family_b.pose_aggregate và kiểm tra giá trị. MỘT nguồn duy nhất.
+
+    Có hàm này để khóa config không thành khóa chết: bước trích xuất embedding,
+    phép kiểm tra lúc nạp lại, và khối meta ghi ra báo cáo đều hỏi cùng chỗ này.
+    """
+    value = cfg.get("family_b", {}).get("pose_aggregate", "mean")
+    if value not in POSE_AGGREGATE_CHOICES:
+        raise ValueError(
+            f"family_b.pose_aggregate = {value!r} không hợp lệ. "
+            f"Chọn một trong {POSE_AGGREGATE_CHOICES}."
+        )
+    return value
+
+
+def pool_embeddings(per_receptor, pose_aggregate: str = "mean"):
+    """Gộp embedding theo hai tầng của S5, với MỘT khác biệt cố ý ở tầng 1.
 
     Doc S7: "Mỗi ligand có nhiều embedding, một cho mỗi pose × receptor; gộp theo
-    ĐÚNG QUY TẮC CỦA S5, ra hai vector emb_in và emb_out, cộng hiệu của chúng."
+    đúng quy tắc của S5, ra hai vector emb_in và emb_out, cộng hiệu của chúng."
 
     per_receptor: {receptor_id: mảng (n_pose, d)} của MỘT ligand ở MỘT trạng thái.
-      Tầng 1 — gộp qua pose trong cùng receptor (mặc định max, như S5).
-      Tầng 2 — gộp qua receptor trong cùng trạng thái: trung bình, như S5.
+      Tầng 1 — gộp qua pose trong cùng receptor: MẶC ĐỊNH `mean`, xem dưới.
+      Tầng 2 — gộp qua receptor trong cùng trạng thái: trung bình, đúng như S5.
 
-    LƯU Ý PHƯƠNG PHÁP, đáng cân nhắc trước khi chạy B2: `max` qua pose là quy tắc
-    của S5 và nó CÓ NGHĨA cho IFP, vì mỗi cột IFP là một chỉ báo nhị phân và max
-    đọc là "tương tác xuất hiện ở bất kỳ pose hợp lý nào". Với embedding CNN thì
-    mỗi chiều là một kích hoạt liên tục không có nghĩa riêng, nên max qua pose
-    lắp ghép các chiều từ những pose KHÁC NHAU thành một vector không ứng với pose
-    nào cả. Đặt family_b.pose_aggregate: mean để tránh điều đó. Mặc định giữ `max`
-    vì doc nói "đúng quy tắc của S5"; nếu đổi thì GHI VÀO BÁO CÁO là đã đổi và vì sao.
+    VÌ SAO TẦNG 1 KHÁC S5. `max` CÓ NGHĨA cho IFP: mỗi cột IFP là một chỉ báo nhị
+    phân nên max đọc là "tương tác xuất hiện ở bất kỳ pose hợp lý nào". Với
+    embedding CNN, mỗi chiều là một kích hoạt liên tục KHÔNG CÓ NGHĨA RIÊNG, nên
+    max qua pose lắp các chiều từ những pose KHÁC NHAU thành một vector không ứng
+    với pose nào có thật. Ba lý do cụ thể để dùng `mean`, xem
+    POSE_AGGREGATE_DEVIATION ở trên; lý do thứ nhất là lý do mạnh nhất vì nó là
+    một đẳng thức, không phải một ưu tiên.
+
+    Đổi lại `max` bằng family_b.pose_aggregate nếu muốn đo cả hai — khi đó
+    `mean` là nhánh chính và `max` là bản để so, và PHẢI SINH LẠI emb_pooled.npz
+    chứ không gộp lại từ file cũ.
     """
     import numpy as np
 
@@ -261,8 +296,11 @@ def extract_penultimate_embeddings(cfg: dict, mids):
          này thì trọng số pretrain không còn đúng nghĩa). KHÔNG xoay/tịnh tiến ngẫu
          nhiên ở đây — augmentation là chuyện của B3 lúc huấn luyện, còn B2 cần
          embedding xác định, chạy lại cho cùng một số.
-      5. Gộp bằng pool_embeddings() cho từng trạng thái -> emb_in, emb_out.
-      6. Ghi features/emb_pooled.npz: mids, emb_in, emb_out (hàng căn theo mids).
+      5. Gộp bằng pool_embeddings(..., pose_aggregate=<giá trị dưới đây>) cho từng
+         trạng thái -> emb_in, emb_out. KHÔNG hard-code `max` hay `mean` ở đây:
+         giá trị đến từ family_b.pose_aggregate, và bước 6 phải ghi nó vào file.
+      6. Ghi features/emb_pooled.npz: mids, emb_in, emb_out (hàng căn theo mids),
+         CỘNG `pose_aggregate` để lần nạp sau đối chiếu được với config.
          Chất dock hỏng -> hàng NaN, KHÔNG bỏ hàng (chính sách thiếu dữ liệu S4).
       7. Ghi thêm vào features/provenance.csv: khối emb_* thuộc nhóm nào, ai sinh.
 
@@ -271,6 +309,10 @@ def extract_penultimate_embeddings(cfg: dict, mids):
     """
     _require_torch()
     _require_molgrid()
+    pose_aggregate = resolve_pose_aggregate(cfg)
+    print(f"  gộp pose tầng 1: {pose_aggregate}")
+    if pose_aggregate != "mean":
+        print(f"  CẢNH BÁO: khác mặc định. {POSE_AGGREGATE_DEVIATION}")
     weights = gnina_weights_path(cfg)
     if not weights.exists():
         raise FileNotFoundError(
@@ -281,12 +323,20 @@ def extract_penultimate_embeddings(cfg: dict, mids):
     raise NotImplementedError(
         "Trích xuất embedding chưa nối — xem công thức 7 bước trong docstring của "
         "hàm này. Phải chạy trên máy có GPU NVIDIA; kết quả chép về dưới dạng "
-        f"{EMBEDDING_PATH.relative_to(C.REPO_ROOT)}."
+        f"{EMBEDDING_PATH.relative_to(C.REPO_ROOT)}, gộp pose bằng "
+        f"`{pose_aggregate}`."
     )
 
 
-def load_pooled_embeddings(mids):
-    """Nạp features/emb_pooled.npz và căn theo mids. Trả về (emb_in, emb_out)."""
+def load_pooled_embeddings(mids, cfg: dict):
+    """Nạp features/emb_pooled.npz và căn theo mids. Trả về (emb_in, emb_out).
+
+    BẮT file phải được sinh bằng ĐÚNG quy tắc gộp pose mà config đang khai báo.
+    File này thường được sinh ở MÁY KHÁC (máy có GPU) rồi chép về, nên "config nói
+    mean mà file làm bằng max" là tình huống thực tế, và nó sai lặng lẽ: ma trận
+    vẫn đúng chiều, đầu hồi quy vẫn chạy, chỉ là đặc trưng mang độ chệch theo số
+    pose mà không ai thấy.
+    """
     import numpy as np
 
     if not EMBEDDING_PATH.exists():
@@ -299,6 +349,20 @@ def load_pooled_embeddings(mids):
     for key in ("mids", "emb_in", "emb_out"):
         if key not in data:
             raise RuntimeError(f"{EMBEDDING_PATH.name} thiếu mảng `{key}`")
+
+    expected = resolve_pose_aggregate(cfg)
+    if "pose_aggregate" in data:
+        actual = str(np.asarray(data["pose_aggregate"]).reshape(-1)[0])
+        if actual != expected:
+            raise RuntimeError(
+                f"{EMBEDDING_PATH.name} được gộp pose bằng `{actual}` nhưng config "
+                f"đang khai báo `{expected}`. Sinh lại file bằng quy tắc đang khai "
+                f"báo, hoặc sửa family_b.pose_aggregate cho khớp file. KHÔNG gộp "
+                f"lại từ file cũ: tầng 1 đã mất thông tin từng pose rồi."
+            )
+    else:
+        print(f"  CẢNH BÁO: {EMBEDDING_PATH.name} không ghi `pose_aggregate` nên "
+              f"KHÔNG kiểm tra được nó có khớp `{expected}` của config hay không.")
     index = {int(m): i for i, m in enumerate(data["mids"])}
     rows = [index.get(int(m)) for m in mids]
     d = data["emb_in"].shape[1]
@@ -527,6 +591,11 @@ def main() -> int:
 
     cfg = C.load_config()
     fb = cfg.get("family_b", {})
+    try:
+        pose_aggregate = resolve_pose_aggregate(cfg)
+    except ValueError as err:
+        print(err, file=sys.stderr)
+        return 1
     requested = [c.strip().upper() for c in args.configs.split(",")]
     for c in requested:
         if c not in CONFIG_SPEC:
@@ -552,6 +621,8 @@ def main() -> int:
             print(f"  THIẾU {mod:<22} ({who})")
     mids_leak, leak_note = leaked_mids()
     print(f"  rò rỉ GNINA: {leak_note}")
+    print(f"  gộp pose tầng 1 (B2): {pose_aggregate}"
+          + ("" if pose_aggregate == "mean" else "  <-- KHÁC mặc định, xem báo cáo"))
 
     if args.extract_embeddings:
         tf = C.load_train_frame(cfg, limit=args.limit)
@@ -642,9 +713,9 @@ def main() -> int:
             print(f"  CHƯA CHẠY: {status['B2']['reason']}")
         else:
             try:
-                emb_in, emb_out = load_pooled_embeddings(tf.mids)
-            except FileNotFoundError as err:
-                status["B2"]["reason"] = f"thiếu {EMBEDDING_PATH.name}"
+                emb_in, emb_out = load_pooled_embeddings(tf.mids, cfg)
+            except (FileNotFoundError, RuntimeError) as err:
+                status["B2"]["reason"] = str(err).splitlines()[0]
                 print(f"  CHƯA CHẠY: {err}")
             else:
                 pred, info = fit_b2_head(emb_in, emb_out, tf.y, tf.folds,
@@ -652,7 +723,7 @@ def main() -> int:
                 oof["B2"] = pred
                 rmse_by_config["B2"] = C.rmse(y, pred)
                 status["B2"].update({"state": "da_chay", "rmse": round(rmse_by_config["B2"], 4),
-                                     **info})
+                                     "pose_aggregate": pose_aggregate, **info})
                 print(f"  PCA {info['pca_components']} chiều, alpha mỗi fold "
                       f"{info['alphas_per_fold']}")
                 print(f"  RMSE = {C.three_point_scale(rmse_by_config['B2'])}")
@@ -703,6 +774,8 @@ def main() -> int:
         "fold_fingerprint": tf.fold_fingerprint,
         "n_train": len(tf),
         "inverse_variance_weights": weight_note,
+        "pose_aggregate": pose_aggregate,
+        "pose_aggregate_deviation": POSE_AGGREGATE_DEVIATION,
         "configs": status,
         "ordering_notes": notes,
         "benchmark_rule": "B1 là mốc phải vượt của cả họ B (doc S7).",
