@@ -1,0 +1,43 @@
+pdb_id,dfg_state,D1,D2,n_chains,uniprot_offset,n_missing_activation_loop,n_missing_pocket,missing_pocket_residues,pocket_complete,n_mutations,mutations,pocket_mutations,wild_type_pocket,errors,resolution_A,selected,reject_reason,cocrystal_mid,ligand_in_dataset
+1VR2,DFG-in,6.2,12.2,1,0,16,0,,True,0,,,True,,2.4,True,,,False
+1Y6A,DFG-inter,8.67,8.84,1,-2,20,0,,True,0,,,True,,2.1,False,trạng thái DFG = DFG-inter,1559.0,True
+1Y6B,DFG-inter,8.96,8.69,1,-2,20,0,,True,0,,,True,,2.1,False,trạng thái DFG = DFG-inter,,False
+1YWN,unknown,,,1,-2,6,0,,True,0,,,True,A:thiếu residue 1047 (author 1045),1.71,False,trạng thái DFG = unknown,4664.0,True
+2OH4,DFG-out,15.03,10.9,1,-2,0,0,,True,1,K835N,,True,,2.05,False,vượt max_per_state (dự phòng),2655.0,True
+2P2H,DFG-in,5.78,13.49,1,0,15,0,,True,7,C817A;V916T;E990V;G1172R;K1173H;D1174H;Y1175H,V916T,False,,1.95,False,đột biến trong pocket: V916T,,False
+2P2I,DFG-out,16.65,10.42,2,0,16,0,,True,9,C817A;E990V;G1172R;K1173H;D1174H;Y1175H;I1176H;V1177H;L1178H,,True,,2.4,False,vượt max_per_state (dự phòng),8664.0,True
+2QU5,DFG-out,15.96,9.83,1,0,13,0,,True,3,C817A;V916T;E990V,V916T,False,,2.95,False,độ phân giải 2.95 > 2.5; đột biến trong pocket: V916T,,False
+2QU6,DFG-out,15.94,9.82,2,0,19,0,,True,10,C817A;V916T;E990V;G1172R;K1173H;D1174H;Y1175H;I1176H;V1177H;L1178H,V916T,False,,2.1,False,đột biến trong pocket: V916T,2238.0,True
+2RL5,DFG-inter,15.39,11.07,1,0,14,0,,True,7,C817A;V916T;E990V;G1172R;K1173H;D1174H;Y1175H,V916T,False,,2.65,False,trạng thái DFG = DFG-inter; độ phân giải 2.65 > 2.5; đột biến trong pocket: V916T,4382.0,True
+2XIR,DFG-out,15.97,9.92,1,0,0,0,,True,0,,,True,,1.5,True,,,False
+3B8Q,DFG-out,15.47,9.91,2,0,19,0,,True,9,V916T;E990V;G1172R;K1173H;D1174H;Y1175H;I1176H;V1177H;L1178H,V916T,False,,2.75,False,độ phân giải 2.75 > 2.5; đột biến trong pocket: V916T,4337.0,True
+3B8R,DFG-in,5.42,13.87,2,0,17,0,,True,9,V916T;E990V;G1172R;K1173H;D1174H;Y1175H;I1176H;V1177H;L1178H,V916T,False,,2.7,False,độ phân giải 2.7 > 2.5; đột biến trong pocket: V916T,4321.0,True
+3BE2,DFG-inter,14.11,11.04,1,0,19,0,,True,8,C817A;V916T;E990V;G1172R;K1173H;D1174H;Y1175H;I1176H,V916T,False,,1.75,False,trạng thái DFG = DFG-inter; đột biến trong pocket: V916T,5926.0,True
+3C7Q,DFG-out,15.79,9.79,1,0,4,0,,True,0,,,True,,2.1,False,vượt max_per_state (dự phòng),2746.0,True
+3CJF,unknown,,,1,-2,14,0,,True,1,K835N,,True,A:thiếu residue 1047 (author 1045),2.15,False,trạng thái DFG = unknown,3269.0,True
+3CJG,DFG-in,7.41,14.13,1,-2,14,0,,True,1,K835N,,True,,2.25,True,,,False
+3CP9,DFG-out,16.62,10.28,2,0,18,0,,True,10,C817A;V916T;E990V;G1172R;K1173H;D1174H;Y1175H;I1176H;V1177H;L1178H,V916T,False,,2.5,False,đột biến trong pocket: V916T,6783.0,True
+3CPB,DFG-out,15.33,9.75,2,0,19,0,,True,9,V916T;E990V;G1172R;K1173H;D1174H;Y1175H;I1176H;V1177H;L1178H,V916T,False,,2.7,False,độ phân giải 2.7 > 2.5; đột biến trong pocket: V916T,,False
+3CPC,DFG-out,16.8,10.38,2,0,19,0,,True,9,V916T;E990V;G1172R;K1173H;D1174H;Y1175H;I1176H;V1177H;L1178H,V916T,False,,2.4,False,đột biến trong pocket: V916T,,False
+3DTW,DFG-out,15.16,10.1,2,0,19,0,,True,9,V916T;E990V;G1172R;K1173H;D1174H;Y1175H;I1176H;V1177H;L1178H,V916T,False,,2.9,False,độ phân giải 2.9 > 2.5; đột biến trong pocket: V916T,8892.0,True
+3EFL,DFG-out,16.18,10.56,2,0,19,0,,True,9,C817A;E990V;G1172R;K1173H;D1174H;Y1175H;I1176H;V1177H;L1178H,,True,,2.2,False,vượt max_per_state (dự phòng),883.0,True
+3EWH,DFG-inter,15.14,11.42,1,0,9,0,,True,8,C817A;V916T;E990V;G1172R;K1173H;D1174H;Y1175H;I1176H,V916T,False,,1.6,False,trạng thái DFG = DFG-inter; đột biến trong pocket: V916T,2520.0,True
+3U6J,DFG-out,14.98,10.36,1,0,0,0,,True,5,V916T;E990V;G1172R;K1173H;D1174H,V916T,False,,2.15,False,đột biến trong pocket: V916T,4306.0,True
+3VHE,DFG-out,15.98,10.21,1,0,2,0,,True,0,,,True,,1.55,False,vượt max_per_state (dự phòng),7272.0,True
+3VHK,DFG-out,16.5,9.97,1,0,2,0,,True,0,,,True,,2.49,False,vượt max_per_state (dự phòng),7049.0,True
+3VID,unknown,,,1,0,7,0,,True,0,,,True,A:thiếu residue 1047 (author 1047),2.3,False,trạng thái DFG = unknown,9284.0,True
+3VNT,DFG-out,16.76,8.39,1,0,0,0,,True,0,,,True,,1.64,False,vượt max_per_state (dự phòng),7488.0,True
+3VO3,DFG-out,16.45,8.21,1,0,0,0,,True,0,,,True,,1.52,True,,5513.0,True
+3WZD,DFG-in,5.43,13.8,1,0,16,0,,True,1,T940V,,True,,1.57,True,,4273.0,True
+3WZE,DFG-out,15.42,9.72,1,0,1,0,,True,0,,,True,,1.9,False,vượt max_per_state (dự phòng),2222.0,True
+4AG8,DFG-out,16.5,10.36,1,0,0,0,,True,0,,,True,,1.95,False,vượt max_per_state (dự phòng),2318.0,True
+4AGC,DFG-out,16.34,10.45,1,0,0,0,,True,0,,,True,,2.0,False,vượt max_per_state (dự phòng),2318.0,True
+4AGD,DFG-out,16.07,10.72,1,0,0,0,,True,0,,,True,,2.81,False,độ phân giải 2.81 > 2.5,1130.0,True
+4ASD,DFG-out,15.6,9.57,1,0,0,0,,True,0,,,True,,2.03,False,vượt max_per_state (dự phòng),2222.0,True
+4ASE,DFG-out,15.51,9.62,1,0,0,0,,True,0,,,True,,1.83,False,vượt max_per_state (dự phòng),4276.0,True
+5EW3,DFG-out,15.88,10.08,2,0,18,0,,True,1,T940V,,True,,2.5,False,vượt max_per_state (dự phòng),8783.0,True
+6GQO,DFG-out,15.51,9.87,1,0,0,0,,True,7,T940V;K941A;G942P;A943E;R944D;F945L;R946Y,,True,,1.87,True,,,False
+6GQP,DFG-out,16.04,9.83,1,0,0,0,,True,7,T940V;K941A;G942P;A943E;R944D;F945L;R946Y,,True,,2.09,False,rotamer DFG gần trùng cấu trúc đã chọn,,False
+6GQQ,DFG-out,16.32,9.89,1,0,0,0,,True,7,T940V;K941A;G942P;A943E;R944D;F945L;R946Y,,True,,1.52,False,rotamer DFG gần trùng cấu trúc đã chọn,,False
+6XVJ,DFG-out,15.8,9.86,1,0,0,0,,True,1,E990V,,True,,1.78,False,rotamer DFG gần trùng cấu trúc đã chọn,,False
+6XVK,DFG-out,16.11,9.97,1,0,0,0,,True,1,E990V,,True,,1.99,False,rotamer DFG gần trùng cấu trúc đã chọn,,False

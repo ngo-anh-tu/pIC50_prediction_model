@@ -1,0 +1,149 @@
+# Cấu hình pipeline 3D protein-context cho pIC50 VEGFR2.
+# Mọi module đọc file này qua common.load_config(). Đổi giá trị ở đây,
+# không hard-code trong src/. Mỗi lần chạy ghi lại bản sao vào MANIFEST.json
+# của stage, nên kết quả cũ luôn truy ngược được về cấu hình sinh ra nó.
+
+target:
+  uniprot: P35968            # VEGFR2 / KDR người
+  # Residue then chốt, theo numbering UniProt. S1 phải ánh xạ mọi receptor
+  # về các số này; test_residue_map.py khẳng định điều đó.
+  landmarks:
+    beta3_lys: 868           # Lys xúc tác, trong motif VAVK
+    alphac_glu: 885          # Glu của alphaC helix
+    gatekeeper: 916          # Val916, gatekeeper (đã xác minh từ sequence P35968)
+    hinge_glu: 917           # Glu917, hinge
+    hinge_cys: 919           # Cys919, H-bond hinge chính
+    dfg_asp: 1046
+    dfg_phe: 1047
+    dfg_gly: 1048
+
+# --- S1: receptor ---------------------------------------------------------
+receptors:
+  max_resolution: 2.5        # doc S1: độ phân giải <= 2,5 A
+  min_per_state: 3           # tối thiểu 3 cấu trúc mỗi trạng thái
+  require_complete_pocket: true   # không thiếu residue trong pocket/activation loop
+  # 13/42 cấu trúc VEGFR2 mang V916T, đột biến gatekeeper để dễ kết tinh.
+  # Gatekeeper kiểm soát lối vào back pocket, đúng thứ IFP phải phân biệt,
+  # nên mutant bị loại khỏi ensemble ở nhánh chính.
+  require_wild_type_pocket: true
+  keep_chain: A              # giữ một chain
+  # Quyết định về nước: bỏ hết ở nhánh chính (doc S1 việc số 2).
+  # Giữ nước bảo tồn là một biến tự do nữa, không có cách chọn khách quan
+  # khi receptor đến từ nhiều phức khác nhau.
+  keep_waters: false
+  protonation_ph: 7.4
+  # Superpose theo bộ residue pocket ổn định, KHÔNG căn toàn protein.
+  superpose_on: [beta3_lys, alphac_glu, gatekeeper, hinge_glu, hinge_cys]
+  # Giới hạn số receptor mỗi trạng thái sau khi lọc: chi phí S4 tỷ lệ thuận với
+  # số này (9.306 chất x số receptor). Doc S4 ước lượng ~6 receptor tổng cộng.
+  max_per_state: 3
+  # Ưu tiên receptor có ligand KHÔNG nằm trong 9.306 chất (doc S1).
+  prefer_ligand_outside_dataset: true
+  # Phân loại DFG bằng phép đo hình học, không theo nhãn bài báo.
+  dfg_classifier:
+    method: dunbrack_2019    # D1 = aC-Glu+4 CA -> Phe CZ; D2 = beta3-Lys CA -> Phe CZ
+    cutoff_angstrom: 11.0
+    cross_check_klifs: true  # đối chiếu độc lập, ghi vào metadata
+
+# --- S2: ligand -----------------------------------------------------------
+ligands:
+  standardize:
+    strip_salts: true
+    neutralize: true
+    normalize_groups: true
+  tautomer:
+    enumerate: true
+    canonical_only: true     # giữ một tautomer chuẩn ở nhánh chính
+    # Bộ quy tắc + phiên bản thư viện ghi vào audit.json. KHÔNG đổi giữa chừng:
+    # đổi quy tắc tautomer là đổi cột donor/acceptor của IFP (doc S2, bẫy 1).
+    ruleset: rdkit_MolStandardize
+    # RDKit mặc định BÓC lập thể sp3 khi canonicalize tautomer. Với tập có
+    # 75 cặp enantiomer, để mặc định thì hai enantiomer gộp thành một InChIKey.
+    preserve_sp3_stereo: true
+    preserve_bond_stereo: true
+  protonation:
+    ph: 7.4
+    microstates: 1           # một microstate trội mỗi chất ở nhánh chính
+  stereo:
+    # Tập có 75 cặp enantiomer: không tự ý bỏ hay sinh thêm tâm bất đối.
+    preserve_input: true
+    # Chất có tâm bất đối KHÔNG xác định: 'enumerate_both' hoặc 'drop'.
+    undefined_centers: enumerate_both
+  conformers:
+    method: ETKDGv3
+    n_confs: 10              # nhiều conformer khởi đầu, KHÔNG một conformer
+    optimize: MMFF94s
+    prune_rms: 0.5
+  flags:
+    pains: true
+    # Nhãn mặc định đáng ngờ, tiếp việc số 3 lộ trình v1. ĐÁNH DẤU, KHÔNG XÓA.
+    suspicious_ic50_nm: [525.0, 10500.0]
+    ceiling_pic50: 9.00
+
+# --- S3/S4: docking -------------------------------------------------------
+docking:
+  # gnina cho CNNscore/CNNaffinity/CNNvariance; vina chỉ cho Vina score.
+  # Thiếu gnina thì nhánh F của S7 mất phần lớn cột - xem reports/engine_status.md
+  engine: gnina
+  engine_fallback: vina
+  exhaustiveness: 16
+  seed: 20261223
+  num_modes: 9
+  top_k_poses: 5             # giữ top-k mỗi cặp ligand-receptor, S5 cần nhiều pose
+  # Hộp định nghĩa MỘT LẦN trong hệ quy chiếu chung, dùng chung mọi receptor,
+  # đủ rộng để chứa cả back pocket của DFG-out. S1 ghi receptors/box.json.
+  box_padding_angstrom: 6.0
+  pilot_n_ligands: 200       # chạy thử ước lượng thời gian trước khi phóng toàn tập
+  max_failure_rate: 0.05     # vượt 5% thì dừng và xem lại S2
+
+# --- S5: đặc trưng --------------------------------------------------------
+features:
+  ifp:
+    backend: prolif
+    interactions: [Hydrophobic, HBDonor, HBAcceptor, PiStacking, CationPi, Anionic, Cationic, XBDonor]
+    pose_aggregate: max          # gộp qua pose trong cùng receptor
+    pose_aggregate_alt: cnnscore_weighted_mean   # bản để so
+    receptor_aggregate: mean     # gộp qua receptor cùng trạng thái -> 0..1
+    # Cắt cột gần-hằng-số BÊN TRONG từng fold CV, không cắt một lần toàn tập.
+    min_frequency: 0.01
+    freq_cut_inside_fold: true
+  strain:
+    # PoseCheck CHỈ làm QC: không làm đặc trưng, không làm tiêu chí chọn nhánh.
+    role: qc_only
+    max_strain_kcal: 10.0
+  # Trừ độ lệch hệ thống giữa hai nhánh trước khi tính chênh lệch,
+  # dùng con số đo ở CỔNG 1. Để null cho tới khi S3 ghi vào.
+  branch_bias_correction: null
+
+# --- S7: đánh giá ---------------------------------------------------------
+evaluation:
+  cv:
+    n_splits: 5
+    group_by: murcko_scaffold_chiral
+    subset: train            # CHỈ trên 7.444 chất train. Val và test không chạm.
+    model_seeds: [1, 2, 3]
+    fold_seed: 20261223
+  bootstrap:
+    n_resamples: 2000
+    paired: true
+    unit: scaffold_cluster   # lấy mẫu theo cụm scaffold, KHÔNG theo phân tử
+  model:
+    kind: HistGradientBoostingRegressor
+    # Siêu tham số giữ NGUYÊN qua mọi nhánh.
+    params:
+      max_iter: 400
+      learning_rate: 0.06
+      max_leaf_nodes: 31
+      min_samples_leaf: 20
+      l2_regularization: 1.0
+      early_stopping: false
+  branches: [A, B, C, D, E, F]
+  shuffle_seed: 777          # nhánh D xáo trộn MỘT LẦN toàn cục, trước CV
+  stratify_by:
+    - max_tanimoto_to_train  # chia ngũ phân vị; lợi ích phải ở nhóm xa nhất
+    - mechanism_family       # diaryl urea / anilinoquinazolin / còn lại
+    - n_rotatable_bonds      # để so với Bảng 21 vòng trước
+
+paths:
+  raw_split: data/raw/split_all.csv
+  raw_replicates: data/raw/replicates.xlsx   # Excel gốc có 5.385 phép đo / 2.207 chất

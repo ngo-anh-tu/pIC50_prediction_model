@@ -1,0 +1,31 @@
+mid,pdb_id,ligand_code,ligand_name,resolution_A,method,kinase_domain,dfg_state,split,match_level,dataset_smiles,label_pic50
+4664,1YWN,LIF,"N-{4-[4-AMINO-6-(4-METHOXYPHENYL)FURO[2,3-D]PYRIMIDIN-5-YL]PHENYL}-N'-[2-FLUORO-5-(TRIFLUOROMETHYL)PHENYL]UREA",1.71,X-ray,True,,train,full,COc1ccc(-c2oc3ncnc(N)c3c2-c2ccc(NC(=O)Nc3cc(C(F)(F)F)ccc3F)cc2)cc1,8.521435901161594
+2655,2OH4,GIG,METHYL (5-{4-[({[2-FLUORO-5-(TRIFLUOROMETHYL)PHENYL]AMINO}CARBONYL)AMINO]PHENOXY}-1H-BENZIMIDAZOL-2-YL)CARBAMATE,2.05,X-ray,True,,train,full,COC(=O)Nc1nc2cc(Oc3ccc(NC(=O)Nc4cc(C(F)(F)F)ccc4F)cc3)ccc2[nH]1,8.455931955649724
+8664,2P2I,608,N-(4-phenoxyphenyl)-2-[(pyridin-4-ylmethyl)amino]nicotinamide,2.4,X-ray,True,,train,full,O=C(Nc1ccc(Oc2ccccc2)cc1)c1cccnc1NCc1ccncc1,7.42021640338319
+2238,2QU6,857,"4-({2-[(4-chloro-3-{[(2S)-1-methylpyrrolidin-2-yl]methoxy}phenyl)amino]-1,3-benzoxazol-5-yl}oxy)-N-methylpyridine-2-carboxamide",2.1,X-ray,True,,train,full,CNC(=O)c1cc(Oc2ccc3oc(Nc4ccc(Cl)c(OC[C@@H]5CCCN5C)c4)nc3c2)ccn1,7.815308569182401
+4382,2RL5,2RL,"N-(4-CHLOROPHENYL)-7-[(6,7-DIMETHOXYQUINOLIN-4-YL)OXY]-2,3-DIHYDRO-1,4-BENZOXAZINE-4-CARBOXAMIDE",2.65,X-ray,True,,train,full,COc1cc2nccc(Oc3ccc4c(c3)OCCN4C(=O)Nc3ccc(Cl)cc3)c2cc1OC,9.300509466670935
+4337,3B8Q,900,"N-(4-chlorophenyl)-6-[(6,7-dimethoxyquinolin-4-yl)oxy]naphthalene-1-carboxamide",2.75,X-ray,True,,train,full,COc1cc2nccc(Oc3ccc4c(C(=O)Nc5ccc(Cl)cc5)cccc4c3)c2cc1OC,9.314369990917857
+4321,3B8R,887,"N-cyclopropyl-6-[(6,7-dimethoxyquinolin-4-yl)oxy]naphthalene-1-carboxamide",2.7,X-ray,True,,train,full,COc1cc2nccc(Oc3ccc4c(C(=O)NC5CC5)cccc4c3)c2cc1OC,9.221848749616356
+5926,3BE2,RAJ,N-{3-[3-(DIMETHYLAMINO)PROPYL]-5-(TRIFLUOROMETHYL)PHENYL}-4-METHYL-3-[(3-PYRIMIDIN-4-YLPYRIDIN-2-YL)AMINO]BENZAMIDE,1.75,X-ray,True,,train,full,Cc1ccc(C(=O)Nc2cc(CCCN(C)C)cc(C(F)(F)F)c2)cc1Nc1ncccc1-c1ccncn1,8.698970004336019
+2746,3C7Q,XIN,"methyl (3Z)-3-{[(4-{methyl[(4-methylpiperazin-1-yl)acetyl]amino}phenyl)amino](phenyl)methylidene}-2-oxo-2,3-dihydro-1H-indole-6-carboxylate",2.1,X-ray,True,,test,full,COC(=O)c1ccc2c(c1)NC(=O)/C2=C(\Nc1ccc(N(C)C(=O)CN2CCN(C)CC2)cc1)c1ccccc1,8.301029995663981
+3269,3CJF,SAV,"N~4~-(3-methyl-1H-indazol-6-yl)-N~2~-(3,4,5-trimethoxyphenyl)pyrimidine-2,4-diamine",2.15,X-ray,True,,train,full,COc1cc(Nc2nccc(Nc3ccc4c(C)n[nH]c4c3)n2)cc(OC)c1OC,8.200659450546418
+6783,3CP9,C19,"3-(2-aminoquinazolin-6-yl)-1-(3,3-dimethylindolin-6-yl)-4-methylpyridin-2(1H)-one",2.5,X-ray,True,,train,full,Cc1ccn(-c2ccc3c(c2)NCC3(C)C)c(=O)c1-c1ccc2nc(N)ncc2c1,7.318758762624412
+8892,3DTW,A96,"6-chloro-N-pyrimidin-5-yl-3-{[3-(trifluoromethyl)phenyl]amino}-1,2-benzisoxazole-7-carboxamide",2.9,X-ray,True,,train,full,O=C(Nc1cncnc1)c1c(Cl)ccc2c(Nc3cccc(C(F)(F)F)c3)noc12,6.452225294612178
+883,3EFL,706,"N-(3,3-dimethyl-2,3-dihydro-1H-indol-6-yl)-2-[(pyridin-4-ylmethyl)amino]pyridine-3-carboxamide",2.2,X-ray,True,,train,full,CC1(C)CNc2cc(NC(=O)c3cccnc3NCc3ccncc3)ccc21,8.522878745280337
+4306,3U6J,03X,"N-{4-[(6,7-dimethoxyquinolin-4-yl)oxy]-3-fluorophenyl}-1,5-dimethyl-3-oxo-2-phenyl-2,3-dihydro-1H-pyrazole-4-carboxamide",2.15,X-ray,True,,train,full,COc1cc2nccc(Oc3ccc(NC(=O)c4c(C)n(C)n(-c5ccccc5)c4=O)cc3F)c2cc1OC,8.10790539730952
+7272,3VHE,42Q,"1-{2-fluoro-4-[(5-methyl-5H-pyrrolo[3,2-d]pyrimidin-4-yl)oxy]phenyl}-3-[3-(trifluoromethyl)phenyl]urea",1.55,X-ray,True,,test,full,Cn1ccc2ncnc(Oc3ccc(NC(=O)Nc4cccc(C(F)(F)F)c4)c(F)c3)c21,8.207608310501746
+7049,3VHK,BPK,"{3-[(5-methyl-2-phenyl-1,3-oxazol-4-yl)methoxy]phenyl}methanol",2.49,X-ray,True,,train,full,Cc1oc(-c2ccccc2)nc1COc1cccc(CO)c1,4.150514997831991
+9284,3VID,4TT,"4,5,6,11-tetrahydro-1H-pyrazolo[4',3':6,7]cyclohepta[1,2-b]indole",2.3,X-ray,True,,train,full,c1ccc2c3c([nH]c2c1)-c1n[nH]cc1CCC3,6.136554929629089
+7488,3VNT,0JA,"2-chloro-3-(1-cyanocyclopropyl)-N-[5-({2-[(cyclopropylcarbonyl)amino][1,3]thiazolo[5,4-b]pyridin-5-yl}oxy)-2-fluorophenyl]benzamide",1.64,X-ray,True,,train,full,N#CC1(c2cccc(C(=O)Nc3cc(Oc4ccc5nc(NC(=O)C6CC6)sc5n4)ccc3F)c2Cl)CC1,8.55284196865778
+4273,3WZD,LEV,4-{3-chloro-4-[(cyclopropylcarbamoyl)amino]phenoxy}-7-methoxyquinoline-6-carboxamide,1.57,X-ray,True,,train,full,COc1cc2nccc(Oc3ccc(NC(=O)NC4CC4)c(Cl)c3)c2cc1C(N)=O,8.397940008672037
+2222,3WZE,BAX,4-{4-[({[4-CHLORO-3-(TRIFLUOROMETHYL)PHENYL]AMINO}CARBONYL)AMINO]PHENOXY}-N-METHYLPYRIDINE-2-CARBOXAMIDE,1.9,X-ray,True,,test,full,CNC(=O)c1cc(Oc2ccc(NC(=O)Nc3ccc(Cl)c(C(F)(F)F)c3)cc2)ccn1,7.232859997397459
+2318,4AG8,AXI,AXITINIB,1.95,X-ray,True,,train,full,CNC(=O)c1ccccc1Sc1ccc2c(/C=C/c3ccccn3)n[nH]c2c1,9.698970004336019
+2318,4AGC,AXI,AXITINIB,2.0,X-ray,True,,train,full,CNC(=O)c1ccccc1Sc1ccc2c(/C=C/c3ccccn3)n[nH]c2c1,9.698970004336019
+1130,4AGD,B49,"N-[2-(diethylamino)ethyl]-5-[(Z)-(5-fluoro-2-oxo-1,2-dihydro-3H-indol-3-ylidene)methyl]-2,4-dimethyl-1H-pyrrole-3-carbo
+xamide",2.81,X-ray,True,,test,full,CCN(CC)CCNC(=O)c1c(C)[nH]c(/C=C2\C(=O)Nc3ccc(F)cc32)c1C,7.267606240177031
+2222,4ASD,BAX,4-{4-[({[4-CHLORO-3-(TRIFLUOROMETHYL)PHENYL]AMINO}CARBONYL)AMINO]PHENOXY}-N-METHYLPYRIDINE-2-CARBOXAMIDE,2.03,X-ray,True,,test,full,CNC(=O)c1cc(Oc2ccc(NC(=O)Nc3ccc(Cl)c(C(F)(F)F)c3)cc2)ccn1,7.232859997397459
+4276,4ASE,AV9,TIVOZANIB,1.83,X-ray,True,,test,full,COc1cc2nccc(Oc3ccc(NC(=O)Nc4cc(C)on4)c(Cl)c3)c2cc1OC,8.471083299722345
+8783,5EW3,5T2,2-(pyridin-4-ylmethylamino)-~{N}-[3-(trifluoromethyl)phenyl]benzamide,2.5,X-ray,True,,train,full,O=C(Nc1cccc(C(F)(F)F)c1)c1ccccc1NCc1ccncc1,7.494850021680094
+5513,3VO3,0KF,"N-[3-({2-[(cyclopropylcarbonyl)amino]imidazo[1,2-b]pyridazin-6-yl}oxy)phenyl]-1,3-dimethyl-1H-pyrazole-5-carboxamide",1.52,X-ray,True,,train,full,Cc1cc(C(=O)Nc2cccc(Oc3ccc4nc(NC(=O)C5CC5)cn4n3)c2)n(C)n1,8.853871964321762
+2520,3EWH,K11,N-[4-({3-[2-(methylamino)pyrimidin-4-yl]pyridin-2-yl}oxy)naphthalen-1-yl]-6-(trifluoromethyl)-1H-benzimidazol-2-amine,1.6,X-ray,True,,train,full,CNc1nccc(-c2cccnc2Oc2ccc(Nc3nc4ccc(C(F)(F)F)cc4[nH]3)c3ccccc23)n1,7.159270834826091
+1559,1Y6A,AAZ,"N-[5-(ETHYLSULFONYL)-2-METHOXYPHENYL]-5-[3-(2-PYRIDINYL)PHENYL]-1,3-OXAZOL-2-AMINE",2.1,X-ray,True,,train,full,CCS(=O)(=O)c1ccc(OC)c(Nc2ncc(-c3cccc(-c4ccccn4)c3)o2)c1,7.657577319177793

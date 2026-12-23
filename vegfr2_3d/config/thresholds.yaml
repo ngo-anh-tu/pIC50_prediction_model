@@ -1,0 +1,92 @@
+# Ngưỡng phán quyết. COMMIT FILE NÀY TRƯỚC KHI CHẠY S7.
+#
+# Nguyên tắc: ngưỡng định nghĩa theo TỶ LỆ HEADROOM, không theo ý nghĩa thống kê.
+# Lý do (doc, rủi ro số 7): với 0,098 headroom khả dụng trên CV, một Δ = −0,01
+# có ý nghĩa thống kê nhưng gần như vô nghĩa thực tiễn.
+#
+# s0_audit.py GHI ĐÈ khối `decision` sau khi đo lại σ và RMSE_2D_CV.
+# Giá trị dưới đây là của vòng trước, dùng làm mốc đối chiếu - KHÔNG phải số chốt.
+# Nếu chạy "nhánh song song hạ sàn nhiễu", phải chạy lại S0 để tính lại ngưỡng.
+
+provenance:
+  source: bao_cao_v1          # số của vòng trước, chờ S0 đo lại
+  computed_by: null           # s0_audit.py điền: git_sha + timestamp
+  frozen: false               # đặt true khi đã commit trước S7
+
+# Thang ba mốc. Mọi RMSE phải đọc trên thang này.
+reference_scale:
+  constant_baseline:
+    val_rmse: 1.1043          # luôn đoán trung bình train
+  cnn_resnet18_3d_image:
+    val_rmse: 0.8117          # kết quả âm đã xác lập
+  baseline_2d:                # ECFP4 + 2D, HistGBM - phải vượt
+    val_rmse: 0.7220
+    cv_rmse: 0.7809
+  noise_floor:
+    sigma_pooled: 0.683       # từ 2.207 chất có phép đo lặp
+    sigma_pairwise: 0.604
+    n_compounds_with_replicates: 2207
+    n_measurements: 5385
+    coverage_fraction: 0.235  # chỉ 23,5% số chất -> giả định nhiễu đồng nhất KHÔNG chặt
+
+headroom:
+  val: 0.039                  # 0,7220 − 0,683
+  cv: 0.098                   # 0,7809 − 0,683
+  # Phép đo CHÍNH chạy trên CV, không chạy trên val: val headroom hẹp hơn 2,5 lần,
+  # chỉ 930 phân tử, và đã bị truy vấn 3 lần cho cùng phép so sánh 3D vòng trước.
+  primary_measurement: cv
+
+# Δ = RMSE(nhánh có 3D) − RMSE(nhánh 2D). Âm nghĩa là 3D có lợi.
+decision:
+  metric: delta_rmse_cv
+  success_threshold: -0.033   # ≈ −1/3 × headroom_cv, chiếm >= 1/3 headroom
+  rules:
+    - verdict: thanh_cong
+      condition: "delta <= -0.033 and ci95 excludes 0"
+    - verdict: tin_hieu_yeu
+      condition: "delta < 0 and ci95 excludes 0 and delta > -0.033"
+    - verdict: "null"
+      condition: "ci95 contains 0"
+    - verdict: gay_hai
+      condition: "delta > 0 and ci95 excludes 0"
+  # Đại lượng cần diễn giải KHÔNG phải ΔB thô mà là ΔB − ΔD (đã trừ pha loãng).
+  diluted_corrected_estimate: "delta_B - delta_D"
+
+# --- CỔNG 1: redock (S3) --------------------------------------------------
+gate1:
+  metric: cross_dock_top1_rmsd
+  rmsd_cutoff_angstrom: 2.0
+  pass_fraction: 0.50         # >= 50% số ca, CẢ HAI nhóm type
+  partial_pass_min_per_type: 0.30  # >=50% toàn bộ nhưng một type <30% -> chỉ dùng nhánh đạt
+  min_cocrystals_for_power: 20     # dưới 20 ca: cổng không đủ lực thống kê
+  stratify_by: [type_I, type_II]
+  symmetry_corrected_rmsd: true
+  report_ranks: [1, 3]
+
+# --- CỔNG 2: dư thừa (S6) -------------------------------------------------
+gate2:
+  metric: per_column_r2_from_2d
+  holdout: scaffold_20pct_of_train   # KHÔNG chạm val và test
+  models: [ridge, histgbm]           # Ridge là cận dưới, GBM là số phán quyết
+  prior_round_median_r2: 0.68        # 471 descriptor 3D vòng trước
+  rules:
+    - verdict: kenh_doc_lap
+      condition: "median_r2 < 0.4"
+      action: "chay toan bo S7"
+    - verdict: pha_tron
+      condition: "0.4 <= median_r2 <= 0.7"
+      action: "chay S7, nhan manh nhanh E va F"
+    - verdict: du_thua_con_duoi
+      condition: "median_r2 > 0.7 and frac_r2_below_0.4 >= 0.10"
+      action: "chi chay nhanh E va F"
+    - verdict: dung
+      condition: "median_r2 > 0.7 and frac_r2_below_0.4 < 0.10"
+      action: "DUNG - IFP du thua voi topology y nhu WHIM va RDF"
+
+# Chỉ số phụ. Ngưỡng phải chốt TRƯỚC KHI CHẠY, nếu không nó thành phép thử
+# thứ hai làm phình sai số loại một.
+secondary_metrics:
+  declared_before_run: true
+  spearman_min_gain: 0.02
+  enrichment_top_pct: [1, 5]
+  enrichment_min_gain: 0.10

@@ -1,0 +1,29 @@
+{
+  "ok": false,
+  "n_problems": 23,
+  "problems": [
+    "1YWN:A thiếu dfg_phe (UniProt 1047)",
+    "3CJF:A thiếu dfg_phe (UniProt 1047)",
+    "3VID:A thiếu dfg_phe (UniProt 1047)",
+    "2P2H:A gatekeeper là THR, mong đợi VAL",
+    "2QU5:A gatekeeper là THR, mong đợi VAL",
+    "2QU6:A gatekeeper là THR, mong đợi VAL",
+    "2QU6:B gatekeeper là THR, mong đợi VAL",
+    "2RL5:A gatekeeper là THR, mong đợi VAL",
+    "3B8Q:A gatekeeper là THR, mong đợi VAL",
+    "3B8Q:B gatekeeper là THR, mong đợi VAL",
+    "3B8R:A gatekeeper là THR, mong đợi VAL",
+    "3B8R:B gatekeeper là THR, mong đợi VAL",
+    "3BE2:A gatekeeper là THR, mong đợi VAL",
+    "3CP9:A gatekeeper là THR, mong đợi VAL",
+    "3CP9:B gatekeeper là THR, mong đợi VAL",
+    "3CPB:A gatekeeper là THR, mong đợi VAL",
+    "3CPB:B gatekeeper là THR, mong đợi VAL",
+    "3CPC:A gatekeeper là THR, mong đợi VAL",
+    "3CPC:B gatekeeper là THR, mong đợi VAL",
+    "3DTW:A gatekeeper là THR, mong đợi VAL",
+    "3DTW:B gatekeeper là THR, mong đợi VAL",
+    "3EWH:A gatekeeper là THR, mong đợi VAL",
+    "3U6J:A gatekeeper là THR, mong đợi VAL"
+  ]
+}

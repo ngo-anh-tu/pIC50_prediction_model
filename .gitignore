@@ -1,0 +1,34 @@
+# macOS / editor
+.DS_Store
+.vscode/
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+*.egg-info/
+
+# Secrets
+.env
+*.key
+
+# Dữ liệu nặng, tái tạo được từ pipeline / RCSB
+*.parquet
+*.pt
+*.pth
+*.ckpt
+*.npy
+*.npz
+vegfr2_3d/data/raw/pdb/
+vegfr2_3d/data/raw/*.xlsx
+vegfr2_3d/docking/poses/
+vegfr2_3d/ligands/prepared.sdf
+**/MANIFEST.json
+
+# Cấu trúc PDB tải về (84 file, ~15 MB). Bỏ comment nếu muốn đưa lên GitHub.
+# Data/DFG-in/
+# Data/DFG-out/
+# Data/DFG-undetermined/

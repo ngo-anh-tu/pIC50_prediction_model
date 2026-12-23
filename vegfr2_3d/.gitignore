@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.DS_Store
+
+# Đầu vào thô và đầu ra nặng: không commit, tái tạo được từ RCSB / từ pipeline.
+data/raw/pdb/
+data/raw/*.xlsx
+docking/poses/
+*.parquet
+ligands/prepared.sdf
+
+# MANIFEST ghi lại lần chạy cục bộ, không phải mã nguồn.
+**/MANIFEST.json
+
+.pytest_cache/

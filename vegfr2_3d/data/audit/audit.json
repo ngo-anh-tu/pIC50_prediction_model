@@ -1,0 +1,20 @@
+{
+  "git_sha": "bb46fab",
+  "standardizer_versions": {
+    "rdkit": "2026.09.1",
+    "tautomer_ruleset": "rdkit_MolStandardize"
+  },
+  "config_paths": {
+    "raw_split": "data/raw/split_all.csv",
+    "raw_replicates": "data/raw/replicates.xlsx"
+  },
+  "cocrystals": {
+    "n_entries_uniprot": 54,
+    "n_ligands_checked": 39,
+    "n_ligands_resolved": 39,
+    "n_matches_full": 29,
+    "n_matches_block1": 0,
+    "n_unique_compounds": 27,
+    "n_kinase_domain": 29
+  }
+}

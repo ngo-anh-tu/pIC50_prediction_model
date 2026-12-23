@@ -1,0 +1,18 @@
+{
+  "n_input": 150,
+  "n_prepared": 150,
+  "n_failed": 0,
+  "failure_rate": 0.0,
+  "failures_by_stage": {},
+  "n_flagged": 23,
+  "n_pains": 7,
+  "n_undefined_stereo": 16,
+  "n_label_flagged": 2,
+  "n_stereo_lost": 0,
+  "n_tautomer_changed": 1,
+  "total_conformers": 1349,
+  "standardizer_versions": {
+    "rdkit": "2026.09.1",
+    "tautomer_ruleset": "rdkit_MolStandardize"
+  }
+}
