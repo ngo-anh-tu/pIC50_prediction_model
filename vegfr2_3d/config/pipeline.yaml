@@ -156,8 +156,9 @@ family_b:
   # Trọng số GNINA đã pretrain. B2/B3 chỉ có lý do tồn tại vì backbone ĐÃ HỌC trên
   # phức protein-ligand; khởi tạo ngẫu nhiên là tự lừa mình.
   gnina_weights: data/raw/gnina_weights.pt
-  # Tầng 1 gộp embedding qua pose trong cùng receptor. CỐ Ý KHÁC S5 ('max'), và
-  # khác biệt này được ghi vào reports/s7_model_b.json mỗi lần chạy.
+  # Tầng 1 gộp embedding qua pose trong cùng receptor. KHÁC tầng pose của IFP ở S5
+  # ('max'); doc S7 mục B2 ghi rõ khác biệt này, và nó được ghi lại vào
+  # reports/s7_model_b.json mỗi lần chạy.
   #   1. Với đầu hồi quy affine của B2 (PCA + ridge), trung bình embedding rồi dự
   #      đoán BẰNG ĐÚNG dự đoán từng pose rồi trung bình — tức chính quy tắc suy
   #      luận mà S7b đặt ra cho họ B. Đây là một đẳng thức, không phải ưu tiên.

@@ -211,17 +211,16 @@ def leaked_mids() -> tuple[list[int], str]:
 
 POSE_AGGREGATE_CHOICES = ("mean", "max")
 
-# Khối này đi vào reports/s7_model_b.json mỗi lần chạy, vì nó là một chỗ pipeline
-# CỐ Ý LÀM KHÁC doc và điều đó phải đọc được từ báo cáo chứ không chỉ từ mã nguồn.
-POSE_AGGREGATE_DEVIATION = (
-    "Doc S7 nói gộp pose 'đúng quy tắc của S5', tức max. Pipeline này mặc định "
-    "`mean` CHO RIÊNG EMBEDDING (IFP vẫn dùng max như S5). Ba lý do: (1) với đầu "
-    "hồi quy affine của B2, trung bình embedding rồi dự đoán BẰNG ĐÚNG dự đoán "
-    "từng pose rồi trung bình — tức chính quy tắc suy luận của S7b; (2) kỳ vọng "
-    "của max tăng theo SỐ POSE, mà số pose sống sót sau lọc strain khác nhau giữa "
-    "các chất và tương quan với độ linh động phân tử, nên max nhét một confound "
-    "vào đặc trưng; (3) max do một pose cực trị quyết định nên nhạy với pose xấu "
-    "lọt qua lọc strain."
+# Khối này đi vào reports/s7_model_b.json mỗi lần chạy: tầng pose của B2 gộp KHÁC
+# tầng pose của IFP ở S5, và lý do phải đọc được từ báo cáo chứ không chỉ từ mã.
+POSE_AGGREGATE_RATIONALE = (
+    "Tầng pose của embedding lấy `mean`, trong khi IFP ở S5 lấy `max` — doc S7 mục "
+    "B2 ghi rõ khác biệt này. Ba lý do: (1) PCA và ridge đều affine nên trung bình "
+    "embedding rồi dự đoán BẰNG ĐÚNG dự đoán từng pose rồi trung bình, tức chính "
+    "quy tắc suy luận của S7b; (2) kỳ vọng của max tăng theo SỐ POSE, mà số pose "
+    "sống sót sau lọc strain khác nhau giữa các chất và tương quan với độ linh động "
+    "phân tử, nên max nhét một confound vào đặc trưng; (3) max do một pose cực trị "
+    "quyết định nên nhạy với pose xấu lọt qua lọc strain."
 )
 
 
@@ -241,26 +240,25 @@ def resolve_pose_aggregate(cfg: dict) -> str:
 
 
 def pool_embeddings(per_receptor, pose_aggregate: str = "mean"):
-    """Gộp embedding theo hai tầng của S5, với MỘT khác biệt cố ý ở tầng 1.
+    """Gộp embedding hai tầng, theo doc S7 mục B2.
 
-    Doc S7: "Mỗi ligand có nhiều embedding, một cho mỗi pose × receptor; gộp theo
-    đúng quy tắc của S5, ra hai vector emb_in và emb_out, cộng hiệu của chúng."
+    Doc: "gộp hai tầng như S5 — trung bình qua receptor trong cùng trạng thái —
+    nhưng Ở TẦNG POSE LẤY TRUNG BÌNH CHỨ KHÔNG LẤY MAX."
 
     per_receptor: {receptor_id: mảng (n_pose, d)} của MỘT ligand ở MỘT trạng thái.
-      Tầng 1 — gộp qua pose trong cùng receptor: MẶC ĐỊNH `mean`, xem dưới.
+      Tầng 1 — gộp qua pose trong cùng receptor: `mean`.
       Tầng 2 — gộp qua receptor trong cùng trạng thái: trung bình, đúng như S5.
 
-    VÌ SAO TẦNG 1 KHÁC S5. `max` CÓ NGHĨA cho IFP: mỗi cột IFP là một chỉ báo nhị
+    VÌ SAO TẦNG 1 KHÁC IFP. `max` CÓ NGHĨA cho IFP: mỗi cột IFP là một chỉ báo nhị
     phân nên max đọc là "tương tác xuất hiện ở bất kỳ pose hợp lý nào". Với
     embedding CNN, mỗi chiều là một kích hoạt liên tục KHÔNG CÓ NGHĨA RIÊNG, nên
     max qua pose lắp các chiều từ những pose KHÁC NHAU thành một vector không ứng
-    với pose nào có thật. Ba lý do cụ thể để dùng `mean`, xem
-    POSE_AGGREGATE_DEVIATION ở trên; lý do thứ nhất là lý do mạnh nhất vì nó là
-    một đẳng thức, không phải một ưu tiên.
+    với pose nào có thật. Ba lý do cụ thể, xem POSE_AGGREGATE_RATIONALE ở trên; lý
+    do thứ nhất mạnh nhất vì nó là một đẳng thức, không phải một ưu tiên.
 
-    Đổi lại `max` bằng family_b.pose_aggregate nếu muốn đo cả hai — khi đó
-    `mean` là nhánh chính và `max` là bản để so, và PHẢI SINH LẠI emb_pooled.npz
-    chứ không gộp lại từ file cũ.
+    Đổi sang `max` bằng family_b.pose_aggregate nếu muốn đo cả hai — khi đó `mean`
+    là nhánh chính và `max` là bản để so, và PHẢI SINH LẠI emb_pooled.npz chứ không
+    gộp lại từ file cũ.
     """
     import numpy as np
 
@@ -312,7 +310,7 @@ def extract_penultimate_embeddings(cfg: dict, mids):
     pose_aggregate = resolve_pose_aggregate(cfg)
     print(f"  gộp pose tầng 1: {pose_aggregate}")
     if pose_aggregate != "mean":
-        print(f"  CẢNH BÁO: khác mặc định. {POSE_AGGREGATE_DEVIATION}")
+        print(f"  CẢNH BÁO: khác mặc định. {POSE_AGGREGATE_RATIONALE}")
     weights = gnina_weights_path(cfg)
     if not weights.exists():
         raise FileNotFoundError(
@@ -775,7 +773,7 @@ def main() -> int:
         "n_train": len(tf),
         "inverse_variance_weights": weight_note,
         "pose_aggregate": pose_aggregate,
-        "pose_aggregate_deviation": POSE_AGGREGATE_DEVIATION,
+        "pose_aggregate_rationale": POSE_AGGREGATE_RATIONALE,
         "configs": status,
         "ordering_notes": notes,
         "benchmark_rule": "B1 là mốc phải vượt của cả họ B (doc S7).",

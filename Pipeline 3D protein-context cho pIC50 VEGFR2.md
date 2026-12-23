@@ -344,7 +344,15 @@ Ba cấu hình, **chạy đúng thứ tự này**, mỗi cấu hình phải vư�
 
 **B1 — zero-shot có hiệu chỉnh.** `CNNaffinity` đã là thang pK; hồi quy tuyến tính `pIC50 = a · CNNaffinity + b` trên train fold. Hai tham số, không huấn luyện mạng. Đây là **mốc phải vượt của cả họ B**: nếu B2 và B3 không vượt được hai tham số này thì mọi thứ phía sau là công vô ích. Hầu như không ai báo mốc này, và đó là lý do nhiều báo cáo transfer learning trông đẹp hơn thực chất.
 
-**B2 — đóng băng backbone, thay đầu.** Gắn forward hook vào tầng ngay trước lớp affinity của GNINA để lấy embedding áp chót. Mỗi ligand có nhiều embedding, một cho mỗi pose × receptor; gộp theo đúng quy tắc của S5, ra hai vector `emb_in` và `emb_out`, cộng hiệu của chúng. Đưa vào đầu hồi quy mới: **giảm chiều bằng PCA xuống 32 đến 64 rồi ridge**, hoặc một MLP một lớp ẩn có dropout. Backbone không cập nhật, nên đây là cách “mượn đầu hồi quy” an toàn về cỡ mẫu.
+**B2 — đóng băng backbone, thay đầu.** Gắn forward hook vào tầng ngay trước lớp affinity của GNINA để lấy embedding áp chót. Mỗi ligand có nhiều embedding, một cho mỗi pose × receptor; gộp hai tầng như S5 — trung bình qua receptor trong cùng trạng thái — nhưng **ở tầng pose lấy trung bình chứ không lấy max**, lý do ngay dưới. Ra hai vector `emb_in` và `emb_out`, cộng hiệu của chúng. Đưa vào đầu hồi quy mới: **giảm chiều bằng PCA xuống 32 đến 64 rồi ridge**, hoặc một MLP một lớp ẩn có dropout. Backbone không cập nhật, nên đây là cách “mượn đầu hồi quy” an toàn về cỡ mẫu.
+
+**Vì sao tầng pose của B2 khác S5.** `max` có nghĩa cho IFP vì mỗi cột là một chỉ báo nhị phân, nên max đọc được là “tương tác xuất hiện ở bất kỳ pose hợp lý nào”. Mỗi chiều của embedding CNN là một kích hoạt liên tục **không có nghĩa riêng**, nên max qua pose lắp các chiều từ những pose *khác nhau* thành một vector không ứng với pose nào có thật. Ba lý do, lý do đầu là một **đẳng thức chứ không phải một ưu tiên**:
+
+1. PCA và ridge đều là phép affine, nên trung bình embedding rồi dự đoán **bằng đúng** dự đoán từng pose rồi trung bình — tức chính quy tắc suy luận của S7b ở dưới. `max` không giao hoán với gì cả. Đẳng thức này mất nếu đầu hồi quy là MLP, và khi đó trung bình chỉ còn là xấp xỉ hợp lý.
+2. Kỳ vọng của max **tăng theo số pose**: đo trên nhiễu chuẩn cùng phân phối, max dịch +0,56 với 2 pose và +1,49 với 9 pose, trong khi trung bình đứng yên ở 0. Số pose sống sót sau lọc strain khác nhau giữa các chất và tương quan với độ linh động phân tử, nên max nhét đúng confound đó vào đặc trưng.
+3. `max` do một pose cực trị duy nhất quyết định, nên một pose xấu lọt qua lọc strain là đủ kéo cả vector đi.
+
+Khác biệt này **chỉ áp cho embedding**; IFP ở S5 vẫn lấy max. Quy tắc đang dùng nằm ở `family_b.pose_aggregate`, được ghi vào `reports/s7_model_b.json` mỗi lần chạy và vào chính file `emb_pooled.npz`, nên nạp một file gộp bằng max trong khi cấu hình khai trung bình là lỗi cứng.
 
 **B3 — fine-tune khối conv cuối.** Learning rate phân tầng: đầu hồi quy khoảng 10⁻⁴, backbone khoảng 10⁻⁵.
 

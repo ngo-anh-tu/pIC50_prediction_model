@@ -164,11 +164,10 @@ Sáu nhánh của họ A **không phải sáu ứng viên ngang hàng**: chỉ A
 đem dùng được; C, D, E là công cụ chẩn đoán trả lời câu hỏi *vì sao*. Bảng S8 tách
 hai nhóm đó ra. Sáu ứng viên thật: **A, B, F, B1, B2, B3**.
 
-### Một chỗ cố ý làm khác doc: gộp pose cho embedding của B2
+### Gộp pose cho embedding của B2 khác với IFP
 
-Doc S7 nói gộp embedding "đúng quy tắc của S5", tức `max` qua pose.
-`family_b.pose_aggregate` ở đây mặc định **`mean`**, và chỉ cho embedding — IFP vẫn
-dùng `max` như S5. Ba lý do:
+Tầng pose của embedding lấy **`mean`** (`family_b.pose_aggregate`), trong khi IFP ở
+S5 lấy `max`. Doc S7 mục B2 ghi rõ khác biệt này. Ba lý do:
 
 1. **Đẳng thức, không phải ưu tiên.** Đầu hồi quy của B2 là PCA cộng ridge, cả hai
    đều affine. Trung bình embedding rồi dự đoán **bằng đúng** dự đoán từng pose rồi
@@ -183,9 +182,10 @@ dùng `max` như S5. Ba lý do:
 `max` chỉ đúng khi mỗi chiều là một chỉ báo nhị phân — đó là IFP, và IFP đã trả lời
 câu hỏi "có với tới túi allosteric không" ở nhánh B rồi.
 
-Khác biệt này được ghi vào `reports/s7_model_b.json` mỗi lần chạy, và
+Quy tắc đang dùng được ghi vào `reports/s7_model_b.json` mỗi lần chạy, và
 `features/emb_pooled.npz` mang theo quy tắc đã dùng để sinh ra nó: nạp một file gộp
-bằng `max` trong khi config khai `mean` là **lỗi cứng**, không phải cảnh báo.
+bằng `max` trong khi config khai `mean` là **lỗi cứng**, không phải cảnh báo. File
+đó thường sinh ở máy có GPU rồi chép về, nên đây là tình huống thực tế.
 
 ## Bốn chỗ có thể sai mà KHÔNG BÁO LỖI
 
