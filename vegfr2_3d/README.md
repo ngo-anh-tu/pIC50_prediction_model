@@ -62,12 +62,27 @@ S5  src/s5_features.py                  →  features/
 S6  src/s6_redundancy_gate.py           →  reports/gate2.md     ╔═══ CỔNG 2 ═══╗
         │  R² dự báo từng cột IFP từ 2D                          ║ R²>0,7 → DỪNG║
         ▼                                                        ╚══════════════╝
-S7  src/s7_evaluate.py                  →  reports/s7_results.md
-        │  sáu nhánh A–F trên CV, bootstrap theo CỤM SCAFFOLD
-        │  predictions_oof.csv
+S7a src/s7_model_a.py                   →  reports/predictions_oof_a.csv
+        │  HỌ A: sáu cấu hình đặc trưng A–F -> HistGBM
+        │  KHÔNG kế thừa đầu hồi quy GNINA, chỉ dùng số của nó làm cột
+        │
+S7b src/s7_model_b.py                   →  reports/predictions_oof_b.csv
+        │  HỌ B: B1 -> B2 -> B3, ĐÚNG THỨ TỰ, mỗi cái phải vượt cái trước
+        │  B1 = zero-shot + 2 tham số  ← MỐC PHẢI VƯỢT CỦA CẢ HỌ
+        │  B3 chỉ chạy KHI B2 thắng B1
+        │        │
+        ▼        ▼
+S8  src/s8_evaluate.py                  →  reports/s8_results.md
+        │  Δ + CI cho cả hai họ trên CÙNG fold, bootstrap theo CỤM SCAFFOLD
+        │  phân tầng, chỉ số phụ, predictions_oof.csv
         ▼
-S8  src/s8_report.py                    →  reports/hypotheses.md, test_set_log.md
+S9  src/s9_report.py                    →  reports/hypotheses.md, test_set_log.md
+    src/s9_infer.py                     →  models/, dự đoán cho chất mới
 ```
+
+S7 **không phán quyết gì**. Hai họ chỉ sinh dự đoán out-of-fold trên cùng khung CV;
+mọi phép so sánh nằm ở S8. Tách như vậy vì CV tốn hàng chục phút còn phân tích thì
+chạy đi chạy lại — một lỗi ở bước phân tích không được phép đòi chạy lại CV.
 
 ### Vì sao tách thư mục như vậy
 
@@ -79,16 +94,44 @@ S8  src/s8_report.py                    →  reports/hypotheses.md, test_set_log
 | `ligands/` | S2 | S3, S4 | Phân tử đã chuẩn bị |
 | `docking/` | S4 | S5 | Pose thô, nặng, dùng một lần |
 | `features/` | S5 | S6, S7 | Ma trận đặc trưng + provenance |
-| `reports/` | S3, S6, S7, S8 | người đọc | Phán quyết, kèm `git_sha` |
+| `models/` | S9 | S9 | Mô hình đem dùng, fit trên TOÀN BỘ train |
+| `reports/` | S3, S6, S7, S8, S9 | người đọc | Phán quyết, kèm `git_sha` |
 | `config/` | S0 (chỉ ngưỡng) | tất cả | Hợp đồng chung |
 | `src/` | người | — | Mã; `common.py` giữ phần dùng chung |
-| `tests/` | người | `make check` | Ba khẳng định chống lỗi âm thầm |
+| `tests/` | người | `make check` | Khẳng định chống lỗi âm thầm |
 
 Tách `docking/` khỏi `features/` vì pose thô rất nặng và chỉ dùng một lần, còn
 ma trận đặc trưng thì đọc đi đọc lại ở S6 và S7. `clean-derived` xóa được
 `features/` mà giữ `docking/`, nên sửa cách gộp IFP không phải dock lại.
 
-## Ba chỗ có thể sai mà KHÔNG BÁO LỖI
+## Hai họ mô hình, khác nhau về bản chất
+
+Không phải hai bộ siêu tham số. Họ A **dùng các số đầu ra của GNINA làm cột đặc
+trưng**; họ B **kế thừa chính đầu hồi quy của GNINA**.
+
+| | Đầu vào | Tham số học | Chạy được trên máy này |
+| --- | --- | --- | --- |
+| A (nhánh A–F) | vector phẳng -> HistGBM | ~10³ nút cây | có |
+| B1 | `CNNaffinity` -> hồi quy tuyến tính | **2** | khi có `gnina_scalars.parquet` |
+| B2 | embedding áp chót, backbone đóng băng | 10³–10⁵ | đầu hồi quy có; trích xuất cần GPU |
+| B3 | voxel grid, unfreeze conv cuối | 10⁶ | **không** — cần GPU NVIDIA |
+
+**B1 là mốc phải vượt của cả họ B.** Nếu B2 và B3 không vượt được hai tham số đó
+thì mọi thứ phía sau là công vô ích. Hầu như không ai báo mốc này, và đó là lý do
+nhiều báo cáo transfer learning trông đẹp hơn thực chất. Thứ tự B1 → B2 → B3 là
+**chốt cứng trong mã** (`s7_model_b.ordering_gate`), không phải lời khuyên: B3 chỉ
+chạy khi B2 thật sự thắng B1.
+
+**B3 là đúng thí nghiệm đã thất bại với ResNet-18** — 3D CNN hàng triệu tham số
+trên 7.444 mẫu, train 0,342 so với val 0,827. Khác biệt có lợi duy nhất: backbone
+GNINA học trên phức protein-ligand nên đặc trưng khởi đầu đúng miền. Rủi ro cỡ mẫu
+thì y hệt.
+
+Sáu nhánh của họ A **không phải sáu ứng viên ngang hàng**: chỉ A, B, F là mô hình
+đem dùng được; C, D, E là công cụ chẩn đoán trả lời câu hỏi *vì sao*. Bảng S8 tách
+hai nhóm đó ra. Sáu ứng viên thật: **A, B, F, B1, B2, B3**.
+
+## Bốn chỗ có thể sai mà KHÔNG BÁO LỖI
 
 Doc gọi tên loại lỗi này. Pipeline chống lại bằng mã, không bằng kỷ luật:
 
@@ -102,6 +145,11 @@ Doc gọi tên loại lỗi này. Pipeline chống lại bằng mã, không bằ
 3. **Scaffold vắt qua fold.** RMSE của CV lạc quan giả tạo, mà ngưỡng lại suy từ
    chính RMSE đó. → `common.make_cv_folds()` là bộ chia DUY NHẤT;
    `tests/test_no_fold_leak.py` khẳng định không scaffold nào ở hai fold.
+4. **Hai họ mô hình chia fold khác nhau.** Nguy hiểm hơn ba lỗi trên vì nó không
+   làm hỏng hàng nào: bảng S8 vẫn in ra đẹp, chỉ là hai cột Δ đo hai đại lượng
+   khác nhau. → cả hai họ lấy tập train và fold từ `common.load_train_frame()`,
+   mỗi họ ghi `fold_fingerprint` vào file meta, `S8` và
+   `tests/test_same_subset.py` bắt hai số đó phải trùng.
 
 `common.py` giữ hàm chuẩn hóa phân tử và bộ chia CV. Hai thứ đó mà lệch giữa các
 module thì sai sẽ lặng lẽ — nên **mọi module gọi chung một hàm**, không tự dựng lại.
@@ -113,7 +161,9 @@ make help       # danh sách lệnh
 make status     # stage nào đã xong
 make check      # test + bắt file báo cáo rỗng — CHẠY TRƯỚC MỌI COMMIT
 make s0         # kiểm toán
+make infer      # điều kiện của đường suy luận + miền áp dụng
 ```
 
-Xem `ENVIRONMENTS.md` cho env của từng module và trạng thái công cụ ngoài
-(**`gnina` và `obabel` chưa cài** — ảnh hưởng tới nhánh F và tới S1).
+Xem `ENVIRONMENTS.md` cho env của từng module và trạng thái công cụ ngoài.
+Tóm tắt: **`gnina`, `obabel` và `molgrid` chưa dùng được trên máy này** — ảnh
+hưởng tới S1, tới nhánh F của họ A, và tới **cả ba cấu hình của họ B**.

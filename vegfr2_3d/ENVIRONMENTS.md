@@ -5,10 +5,15 @@ module báo lỗi rõ ràng (`common._require_rdkit()`), không chạy sai lặn
 
 | Module | Env | Lý do |
 | --- | --- | --- |
-| S0, S1, S2, S6, S7, S8 | `CNN_molecular_model` | rdkit 2026.09, sklearn, pandas, pyarrow |
+| S0, S1, S2, S6, S7a, S8, S9 | `CNN_molecular_model` | rdkit 2026.09, sklearn, pandas, pyarrow, joblib |
 | S5 (IFP) | `Dynamic_protein` | prolif 2.2.3 + MDAnalysis + Biopython |
 | S1 superpose | `Dynamic_protein` | Biopython (`Bio.PDB.Superimposer`) |
 | S3, S4 | bất kỳ env nào ở trên | chỉ gọi binary docking |
+| S7b — B1 | `CNN_molecular_model` | chỉ cần numpy: hai tham số, không huấn luyện mạng |
+| S7b — B2 đầu hồi quy | `CNN_molecular_model` | PCA + ridge trên embedding đã có sẵn |
+| S7b — B2 trích xuất, B3 | **chưa có env nào** | cần torch **và** `molgrid` **và** trọng số GNINA |
+
+`torch` 2.14 đã có trong `CNN_molecular_model`; thứ thiếu là `molgrid` (libmolgrid).
 
 ```bash
 PY_RDKIT=/opt/anaconda3/envs/CNN_molecular_model/bin/python
@@ -27,6 +32,9 @@ PY_PROLIF=/opt/anaconda3/envs/Dynamic_protein/bin/python
 | `obabel` | chưa cài | S1 xuất `.pdbqt` | **S1 không hoàn tất được** |
 | `pdb2pqr` | chưa cài | S1 thêm hydro pH 7,4 | S1 không hoàn tất được |
 | PoseCheck | **có** (env `Dynamic_protein`) | S5 nhóm 3 (QC strain) | — |
+| `torch` | **có** (2.14, `CNN_molecular_model`) | S7b B2/B3 | — |
+| `molgrid` | **chưa cài, cùng lý do CUDA** | S7b B2 trích xuất, B3 | **B2/B3 không chạy** |
+| trọng số GNINA | chưa tải | S7b B2/B3 | B2/B3 vô nghĩa nếu khởi tạo ngẫu nhiên |
 
 ### `gnina` không phải chuyện cài đặt — là chuyện kiến trúc
 
@@ -67,6 +75,25 @@ xuất từ một điểm số duy nhất, và:
 
 Cài: <https://github.com/gnina/gnina>
 
+### Hệ quả với HỌ B của S7 — nặng hơn nhánh F
+
+Nhánh F mất cột nhưng vẫn chạy được (yếu đi) với điểm Vina. **Họ B thì không**: cả
+ba cấu hình dựa trên chính mạng CNN của GNINA, nên thiếu GNINA là thiếu toàn bộ họ.
+
+| Cấu hình | Cần gì | Thiếu thì sao |
+| --- | --- | --- |
+| B1 | cột `CNNaffinity` trong `features/gnina_scalars.parquet` | không có mốc để so; `s7_model_b.py` từ chối chạy kèm lý do |
+| B2 | torch + `molgrid` + trọng số GNINA để trích xuất embedding | chặn ở bước trích xuất; đầu hồi quy vẫn chạy nếu có `features/emb_pooled.npz` chép từ máy khác |
+| B3 | như B2, cộng GPU để huấn luyện | chặn hoàn toàn |
+
+**Cách chia việc nếu có máy Linux + GPU NVIDIA.** Chạy S4, S5 và bước
+`s7_model_b.py --extract-embeddings` ở máy đó, rồi chép về máy này:
+`docking/scores.parquet`, `features/*.parquet` và `features/emb_pooled.npz`. Sau đó
+B1 và đầu hồi quy của B2 chạy tại chỗ; chỉ B3 còn phải ở lại máy GPU.
+
+Trọng số GNINA: <https://github.com/gnina/models> (nhánh affinity). Đặt đường dẫn
+vào `family_b.gnina_weights` trong `config/pipeline.yaml`.
+
 ### Cài phần còn thiếu
 
 ```bash
@@ -76,7 +103,14 @@ pip install pdb2pqr                             # hydro theo pH 7,4
 pip install meeko                               # thay obabel, xuất pdbqt từ Python
 
 # KHÔNG chạy được trên máy này (cần CUDA):
-# gnina  -> xem mục kiến trúc ở trên
+# gnina    -> xem mục kiến trúc ở trên
+# molgrid  -> cùng lý do; chặn B2 (trích xuất) và B3 của họ B
 ```
 
-Chạy `python src/s3_redock_gate.py --dry-run` để xem trạng thái engine bất cứ lúc nào.
+Xem trạng thái bất cứ lúc nào:
+
+```bash
+python src/s3_redock_gate.py --dry-run   # engine docking
+python src/s7_model_b.py --check         # điều kiện từng cấu hình của họ B
+python src/s9_infer.py --check           # đóng gói, miền áp dụng, chi phí mỗi chất
+```

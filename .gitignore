@@ -22,6 +22,8 @@ venv/
 *.ckpt
 *.npy
 *.npz
+*.joblib
+vegfr2_3d/models/
 vegfr2_3d/data/raw/pdb/
 vegfr2_3d/data/raw/*.xlsx
 vegfr2_3d/docking/poses/

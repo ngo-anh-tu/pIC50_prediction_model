@@ -1,5 +1,5 @@
 """
-Mọi thứ dùng chung giữa các module S0-S8.
+Mọi thứ dùng chung giữa các module S0-S9.
 
 Doc, mục cấu trúc repo: "common.py giữ mọi thứ dùng chung giữa các module, nhất là
 hàm chuẩn hóa phân tử và bộ chia CV. Hai thứ đó mà lệch giữa các module thì sai sẽ
@@ -7,9 +7,12 @@ lặng lẽ, không báo lỗi."
 
 Vì vậy mọi module BẮT BUỘC gọi:
     - standardize_smiles()  thay vì tự chuẩn hóa      (S0 và S2 phải khớp nhau)
+    - load_train_frame()    thay vì tự đọc split + tự chia fold
+                            (S7 họ A, S7 họ B và S8 phải khớp NHAU TỪNG HÀNG)
     - make_cv_folds()       thay vì tự chia fold       (S0, S6, S7 phải khớp nhau)
     - murcko_scaffold()     thay vì tự tính scaffold
     - cluster_bootstrap_paired() cho mọi khoảng tin cậy
+    - load_inverse_variance_weights() nếu dùng trọng số 1/σ², để HAI HỌ cùng dùng
 
 Không import rdkit ở top-level: các module chỉ làm I/O hoặc thống kê vẫn chạy
 được trong env không có rdkit. Hàm nào cần rdkit sẽ gọi _require_rdkit().
@@ -53,9 +56,9 @@ def load_thresholds(path: str | Path | None = None) -> dict:
 
 
 def require_frozen_thresholds() -> dict:
-    """S7 gọi hàm này. Ngưỡng chưa đóng băng thì từ chối chạy.
+    """S8 gọi hàm này. Ngưỡng chưa đóng băng thì từ chối chạy.
 
-    Doc: "Ngưỡng này được ghi vào config/thresholds.yaml và commit TRƯỚC khi chạy S7."
+    Doc: "Ngưỡng này được ghi vào config/thresholds.yaml và commit TRƯỚC khi chạy S8."
     Chốt này biến một kỷ luật quy trình thành một lỗi cứng.
     """
     thresholds = load_thresholds()
@@ -63,7 +66,7 @@ def require_frozen_thresholds() -> dict:
         raise RuntimeError(
             "config/thresholds.yaml chưa đóng băng (provenance.frozen = false).\n"
             "Chạy S0 để suy ra ngưỡng từ dữ liệu, đặt frozen: true, rồi COMMIT "
-            "trước khi chạy S7. Chốt ngưỡng sau khi nhìn kết quả là p-hacking."
+            "trước khi chạy S8. Chốt ngưỡng sau khi nhìn kết quả là p-hacking."
         )
     return thresholds
 
@@ -298,7 +301,7 @@ def max_tanimoto_to_reference(
 ) -> list[float]:
     """Tanimoto lớn nhất từ mỗi chất query tới tập tham chiếu (ECFP4).
 
-    S7 dùng để phân tầng: doc nói lợi ích của IFP PHẢI nằm ở nhóm xa train nhất.
+    S8 dùng để phân tầng: doc nói lợi ích của IFP PHẢI nằm ở nhóm xa train nhất.
     """
     _require_rdkit()
     from rdkit import Chem, DataStructs
@@ -364,6 +367,123 @@ def assert_no_fold_leak(groups: Sequence[str], fold_of: Sequence[int]) -> None:
         seen[g] = f
 
 
+@dataclass
+class TrainFrame:
+    """Tập train kèm scaffold và fold. MỘT nguồn duy nhất cho CẢ HAI họ mô hình.
+
+    Doc S8: họ B "sinh dự đoán out-of-fold trên ĐÚNG CÁC FOLD ĐÓ và ĐÚNG TẬP MID
+    ĐÓ, nên Δ so với nhánh A tính được y hệt và đứng chung một bảng". Điều kiện đó
+    chỉ đúng nếu s7_model_a.py và s7_model_b.py KHÔNG tự chia fold mỗi bên một lần.
+
+    `fold_fingerprint` biến điều kiện đó thành một con số so được: mỗi module ghi
+    nó vào file dự đoán, S8 bắt hai file phải trùng. Lệch là lỗi cứng, không phải
+    một Δ hơi khác mà không ai phát hiện.
+    """
+    mids: list[int]
+    y: list[float]
+    smiles: list[str]
+    scaffolds: list[str]
+    folds: list[int]
+    n_splits: int
+    fold_seed: int
+
+    def __len__(self) -> int:
+        return len(self.mids)
+
+    @property
+    def fold_fingerprint(self) -> str:
+        """Digest của cặp (mid, fold) theo thứ tự hàng. Hai họ phải cho cùng một số."""
+        h = hashlib.sha256()
+        for mid, f in zip(self.mids, self.folds):
+            h.update(f"{mid}:{f};".encode())
+        return h.hexdigest()[:16]
+
+    def as_arrays(self):
+        """(y, folds) dưới dạng numpy, tiện cho vòng CV."""
+        import numpy as np
+        return np.asarray(self.y, float), np.asarray(self.folds, int)
+
+
+def load_train_frame(cfg: dict | None = None, limit: int | None = None) -> TrainFrame:
+    """Dựng tập train: CHỈ 7.444 chất split=train. Val và test KHÔNG chạm.
+
+    Mọi module mô hình (S7 họ A, S7 họ B) và S8 gọi hàm này thay vì tự đọc CSV và
+    tự chia fold. Xem TrainFrame để biết vì sao.
+    """
+    import pandas as pd
+
+    cfg = cfg or load_config()
+    split = pd.read_csv(REPO_ROOT / cfg["paths"]["raw_split"])
+    subset = cfg["evaluation"]["cv"].get("subset", "train")
+    train = split[split["split"] == subset].reset_index(drop=True)
+    if limit:
+        train = train.head(limit)
+
+    scaffolds = [murcko_scaffold(s) or f"__none_{i}" for i, s in enumerate(train["smiles"])]
+    n_splits = cfg["evaluation"]["cv"]["n_splits"]
+    fold_seed = cfg["evaluation"]["cv"]["fold_seed"]
+    folds = make_cv_folds(scaffolds, n_splits, fold_seed)
+    assert_no_fold_leak(scaffolds, folds)
+
+    return TrainFrame(
+        mids=[int(m) for m in train["orig_idx"]],
+        y=[float(v) for v in train["label"]],
+        smiles=list(train["smiles"]),
+        scaffolds=scaffolds,
+        folds=list(folds),
+        n_splits=n_splits,
+        fold_seed=fold_seed,
+    )
+
+
+def load_inverse_variance_weights(mids: Sequence[int]) -> tuple[Any, str]:
+    """Trọng số 1/σ² mỗi chất, nếu nhánh hạ sàn nhiễu đã chạy.
+
+    Doc S7b: "Trọng số 1/σ² nếu nhánh hạ sàn nhiễu đã chạy. ÁP CHO CẢ HAI HỌ để
+    phép so sánh còn hợp lệ." Vì vậy hàm này nằm ở common chứ không nằm trong một
+    họ: một họ có trọng số còn họ kia không thì hai cột Δ trong bảng S8 đo hai
+    đại lượng khác nhau.
+
+    Trả về (trọng số hoặc None, lý do). Chưa có bảng σ mỗi chất thì trả None —
+    chạy không trọng số và GHI LẠI là chưa có, không âm thầm coi như σ đồng nhất.
+    """
+    path = REPO_ROOT / "data" / "audit" / "per_compound_sigma.csv"
+    if not path.exists():
+        return None, f"chưa có {path.relative_to(REPO_ROOT)} (nhánh hạ sàn nhiễu chưa chạy)"
+
+    import numpy as np
+    import pandas as pd
+
+    df = pd.read_csv(path).set_index("mid")
+    if "sigma" not in df.columns:
+        return None, f"{path.name} thiếu cột `sigma`"
+    sigma = df["sigma"].reindex(mids).to_numpy(float)
+    # Chất không có phép đo lặp -> σ không đo được -> dùng σ_pooled làm mặc định,
+    # tức trọng số 1. Không loại chúng: loại là đổi tập đánh giá.
+    floor = load_thresholds()["reference_scale"]["noise_floor"]["sigma_pooled"]
+    sigma = np.where(np.isfinite(sigma) & (sigma > 0), sigma, floor)
+    w = (floor / sigma) ** 2  # chuẩn hóa về 1 ở chất có σ = σ_pooled
+    n_measured = int(np.isfinite(df["sigma"].reindex(mids).to_numpy(float)).sum())
+    return w, f"1/σ² trên {n_measured}/{len(mids)} chất có phép đo lặp"
+
+
+def macro_rmse(y_true, y_pred, groups: Sequence[str]) -> float:
+    """Trung bình RMSE TỪNG NHÓM, không phải RMSE gộp toàn tập.
+
+    Doc S7b, nhắc lại Mục 5.6 của báo cáo v1: tiêu chí chọn checkpoint theo val
+    RMSE tổng gộp BỊ NHIỄU CHI PHỐI — biên giữa epoch tốt nhất và epoch nhì chỉ
+    0,001-0,003 trong khi đổi thành phần một nhóm scaffold làm xê dịch 0,0315.
+    Macro-RMSE cho mỗi nhóm scaffold một phiếu bằng nhau nên bớt bị một nhóm lớn
+    kéo đi.
+    """
+    import numpy as np
+    y_true = np.asarray(y_true, float)
+    y_pred = np.asarray(y_pred, float)
+    groups = np.asarray(groups)
+    per = [rmse(y_true[groups == g], y_pred[groups == g]) for g in np.unique(groups)]
+    return float(np.mean(per)) if per else float("nan")
+
+
 # ===========================================================================
 # Metrics và bootstrap
 # ===========================================================================
@@ -390,7 +510,7 @@ def spearman(y_true, y_pred) -> float:
 def enrichment_at_top(y_true, y_pred, top_pct: float) -> float:
     """Tỷ lệ chất thực sự thuộc top-k% mà mô hình cũng xếp vào top-k%.
 
-    Doc S7: chỉ số PHỤ. Nếu mục đích thực tế là chọn hợp chất thì đây mới là
+    Doc S8: chỉ số PHỤ. Nếu mục đích thực tế là chọn hợp chất thì đây mới là
     chỉ số đúng, nhưng ngưỡng phải chốt trước khi chạy.
     """
     import numpy as np
@@ -508,7 +628,7 @@ def pairwise_sigma(groups: Iterable[Sequence[float]]) -> float:
 def three_point_scale(value: float, thresholds: dict | None = None) -> str:
     """Đọc một RMSE trên thang ba mốc: hằng số, 2D, sàn nhiễu.
 
-    Doc S8: "Thang ba mốc trên mọi con số RMSE". Hàm này để báo cáo không bao giờ
+    Doc S9: "Thang ba mốc trên mọi con số RMSE". Hàm này để báo cáo không bao giờ
     in một RMSE trần trụi.
     """
     t = (thresholds or load_thresholds())["reference_scale"]
@@ -532,7 +652,8 @@ __all__ = [
     "StandardResult", "standardize_smiles", "standardizer_versions",
     "murcko_scaffold", "max_tanimoto_to_reference",
     "make_cv_folds", "assert_no_fold_leak",
-    "rmse", "pearson", "spearman", "enrichment_at_top",
+    "TrainFrame", "load_train_frame", "load_inverse_variance_weights",
+    "rmse", "pearson", "spearman", "enrichment_at_top", "macro_rmse",
     "BootstrapResult", "cluster_bootstrap_paired",
     "pooled_sigma", "pairwise_sigma", "three_point_scale",
 ]

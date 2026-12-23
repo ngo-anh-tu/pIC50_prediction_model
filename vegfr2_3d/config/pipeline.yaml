@@ -115,7 +115,7 @@ features:
   # dùng con số đo ở CỔNG 1. Để null cho tới khi S3 ghi vào.
   branch_bias_correction: null
 
-# --- S7: đánh giá ---------------------------------------------------------
+# --- S7 họ A + S8: mô hình đặc trưng rời và khung đánh giá ------------------
 evaluation:
   cv:
     n_splits: 5
@@ -143,6 +143,38 @@ evaluation:
     - max_tanimoto_to_train  # chia ngũ phân vị; lợi ích phải ở nhóm xa nhất
     - mechanism_family       # diaryl urea / anilinoquinazolin / còn lại
     - n_rotatable_bonds      # để so với Bảng 21 vòng trước
+
+# --- S7 họ B: kế thừa đầu hồi quy GNINA ------------------------------------
+# Ba cấu hình chạy ĐÚNG THỨ TỰ B1 -> B2 -> B3, mỗi cái phải vượt cái trước.
+# B1 LÀ MỐC PHẢI VƯỢT CỦA CẢ HỌ: không vượt được hai tham số đó thì mọi thứ phía
+# sau là công vô ích.
+family_b:
+  # B1 phải có ĐÚNG HAI tham số nên đầu vào là MỘT cột.
+  # max_over_states = max(CNNaffinity_in, CNNaffinity_out); hoặc 'in' / 'out' để so.
+  # KHÔNG chọn cái tốt nhất trong ba rồi báo là mốc: mốc đó đã nhìn nhãn.
+  b1_column: max_over_states
+  # Trọng số GNINA đã pretrain. B2/B3 chỉ có lý do tồn tại vì backbone ĐÃ HỌC trên
+  # phức protein-ligand; khởi tạo ngẫu nhiên là tự lừa mình.
+  gnina_weights: data/raw/gnina_weights.pt
+  # Tầng 1 gộp embedding qua pose trong cùng receptor. 'max' là quy tắc của S5 và
+  # doc bảo theo S5; 'mean' tránh việc ghép các chiều từ những pose KHÁC NHAU thành
+  # một vector không ứng với pose nào. Đổi thì phải ghi vào báo cáo là đã đổi.
+  pose_aggregate: max
+  pca_components: 48          # doc S7: giảm chiều xuống 32 đến 64 rồi ridge
+  ridge_alphas: [0.1, 1.0, 10.0, 100.0, 1000.0]
+  # Doc chỉ nói "chỉ khi B2 thắng B1". Mặc định ở đây CHẶT HƠN MỘT BẬC: đòi CI 95%
+  # bootstrap cụm scaffold của hiệu (B2 − B1) không chứa 0. Lý do: B3 là thí nghiệm
+  # đã thất bại một lần với cùng cỡ mẫu, nên một chiến thắng nằm trong nhiễu không
+  # phải căn cứ để tiêu một vòng fine-tune. Đặt false để về đúng chữ nghĩa của doc.
+  b3_requires_ci_excluding_zero: true
+  b3:
+    loss: huber               # BỎ hinge gốc của GNINA: nhãn pIC50 xác định mọi mẫu
+    lr_head: 1.0e-4           # learning rate phân tầng, doc S7
+    lr_backbone: 1.0e-5
+    seeds: [1, 2, 3]          # doc S7b: 3-5 seed, nhưng ĐỪNG kỳ vọng ensemble cứu
+    checkpoint_criterion: macro_rmse  # KHÔNG lấy epoch tốt nhất theo val RMSE gộp
+    last_k_epochs: 3
+    grid_from_gnina: true     # dùng ĐÚNG kích thước/độ phân giải GNINA đã huấn luyện
 
 paths:
   raw_split: data/raw/split_all.csv

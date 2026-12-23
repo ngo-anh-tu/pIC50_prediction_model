@@ -1,4 +1,4 @@
-# Ngưỡng phán quyết. COMMIT FILE NÀY TRƯỚC KHI CHẠY S7.
+# Ngưỡng phán quyết. COMMIT FILE NÀY TRƯỚC KHI CHẠY S8.
 #
 # Nguyên tắc: ngưỡng định nghĩa theo TỶ LỆ HEADROOM, không theo ý nghĩa thống kê.
 # Lý do (doc, rủi ro số 7): với 0,098 headroom khả dụng trên CV, một Δ = −0,01
@@ -11,7 +11,7 @@
 provenance:
   source: bao_cao_v1          # số của vòng trước, chờ S0 đo lại
   computed_by: null           # s0_audit.py điền: git_sha + timestamp
-  frozen: false               # đặt true khi đã commit trước S7
+  frozen: false               # đặt true khi đã commit trước S8
 
 # Thang ba mốc. Mọi RMSE phải đọc trên thang này.
 reference_scale:
@@ -72,10 +72,10 @@ gate2:
   rules:
     - verdict: kenh_doc_lap
       condition: "median_r2 < 0.4"
-      action: "chay toan bo S7"
+      action: "chay toan bo S7 + S8"
     - verdict: pha_tron
       condition: "0.4 <= median_r2 <= 0.7"
-      action: "chay S7, nhan manh nhanh E va F"
+      action: "chay S7 + S8, nhan manh nhanh E va F"
     - verdict: du_thua_con_duoi
       condition: "median_r2 > 0.7 and frac_r2_below_0.4 >= 0.10"
       action: "chi chay nhanh E va F"

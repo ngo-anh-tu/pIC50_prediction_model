@@ -69,8 +69,9 @@ Mỗi cổng ghi phán quyết vào `reports/gate1.md` và `reports/gate2.md` k�
 + S4 · Docking hai nhánh
 + S5 · IFP và scalar GNINA
 + S6 · CỔNG 2 dư thừa
-+ S7 · Sáu nhánh trên CV
-+ S8 · Báo cáo
++ S7 · Mô hình: họ A và họ B
++ S8 · Đánh giá trên CV
++ S9 · Báo cáo
 + Dừng · gate1.md
 + Dừng · gate2.md
 + S0 · Kiểm toán và ngưỡng → S1 · Receptor hai trạng thái
@@ -79,8 +80,9 @@ Mỗi cổng ghi phán quyết vào `reports/gate1.md` và `reports/gate2.md` k�
 + S3 · CỔNG 1 redock → S4 · Docking hai nhánh: đạt
 + S4 · Docking hai nhánh → S5 · IFP và scalar GNINA
 + S5 · IFP và scalar GNINA → S6 · CỔNG 2 dư thừa
-+ S6 · CỔNG 2 dư thừa → S7 · Sáu nhánh trên CV: đạt
-+ S7 · Sáu nhánh trên CV → S8 · Báo cáo
++ S6 · CỔNG 2 dư thừa → S7 · Mô hình: họ A và họ B: đạt
++ S7 · Mô hình: họ A và họ B → S8 · Đánh giá trên CV
++ S8 · Đánh giá trên CV → S9 · Báo cáo
 + S3 · CỔNG 1 redock → Dừng · gate1.md: không đạt
 + S6 · CỔNG 2 dư thừa → Dừng · gate2.md: không đạt
 
@@ -90,7 +92,7 @@ Cả hai cổng đặt trước giai đoạn tốn kém đứng ngay sau nó: C�
 vegfr2_3d/
   config/
     pipeline.yaml        receptor, exhaustiveness, ngưỡng strain, cờ giữ nước
-    thresholds.yaml      ngưỡng phán quyết, commit trước khi chạy S7
+    thresholds.yaml      ngưỡng phán quyết, commit trước khi chạy S8
   src/
     common.py            chuẩn hóa, scaffold, splitter CV, bootstrap cụm, metrics
     s0_audit.py          sigma, headroom, co-crystal, rò rỉ GNINA
@@ -100,13 +102,16 @@ vegfr2_3d/
     s4_dock.py           docking sản xuất, failures.csv
     s5_features.py       IFP, scalar, strain QC, provenance
     s6_redundancy_gate.py CỔNG 2
-    s7_evaluate.py       sáu nhánh, CV, bootstrap, phân tầng
+    s7_model_a.py        họ A: sáu cấu hình đặc trưng → HistGBM
+    s7_model_b.py        họ B: B1 hiệu chỉnh, B2 đóng băng, B3 fine-tune
+    s8_evaluate.py       CV, bootstrap cụm, phân tầng, phán quyết
+    s9_infer.py          đường suy luận cho chất mới
   tests/
     test_residue_map.py  hinge và gatekeeper cùng số UniProt mọi receptor
-    test_same_subset.py  mọi nhánh S7 cùng tập mid
+    test_same_subset.py  mọi nhánh S8 cùng tập mid
     test_no_fold_leak.py không scaffold nào nằm ở hai fold
   reports/
-    gate1.md gate2.md s7_results.md test_set_log.md
+    gate1.md gate2.md s8_results.md test_set_log.md
 ```
 
 `common.py` giữ mọi thứ dùng chung giữa các module, nhất là hàm chuẩn hóa phân tử và bộ chia CV. Hai thứ đó mà lệch giữa các module thì sai sẽ lặng lẽ, không báo lỗi.
@@ -244,6 +249,25 @@ Ba nhóm đặc trưng, với vai trò khác hẳn nhau. Thứ tự ưu tiên c�
 
 Đây là đặc trưng có cơ hội thật, và lý do có thể phát biểu chính xác: 471 descriptor 3D của vòng trước là **tóm tắt bất biến xoay của ligand tự do**, tức nén phân tử thành vector trong hệ quy chiếu của chính nó. IFP nằm trong **hệ quy chiếu của protein**, có mốc ngoài. Hai ligand khác scaffold hoàn toàn nhưng chiếm cùng back pocket sẽ có vector gần giống nhau. Morgan fingerprint không làm được điều đó về mặt xây dựng. Với 2.420 scaffold singleton trên scaffold split, đây đúng là chỗ 2D yếu nhất.
 
+**Một cột IFP trông như thế nào.** Mỗi cột là một cặp `(residue của VEGFR2, kiểu tương tác)`. **Không có cột nào mô tả ligand đứng một mình** — đó là lý do IFP chính là protein context, chứ không phải một loại đặc trưng 3D khác của phân tử.
+
+| Cột IFP (ví dụ) | Vị trí trong pocket | Đọc ra điều gì |
+| --- | --- | --- |
+| `Cys919_HBDonor`, `Cys919_HBAcceptor` | Hinge | Hầu như mọi chất đều có; gần như hằng số, sẽ bị cắt |
+| `Glu885_HBDonor` | Glutamate của αC | Chữ ký type II |
+| `Asp1046_HBAcceptor` | Aspartate của DFG | Chữ ký type II |
+| `Phe1047_Hydrophobic` | Phenylalanine của DFG | Vị trí của cú lật DFG |
+| `Ile888_Hydrophobic`, `Leu889_Hydrophobic` | **Túi allosteric** | Chỉ chạm được khi DFG lật ra |
+| `Leu1019_Hydrophobic`, `Ile1025_Hydrophobic`, `Leu1035_Hydrophobic` | **Túi allosteric** | Như trên |
+| `Leu840_Hydrophobic`, `Val848_Hydrophobic` | Vòng giàu glycine | Túi adenine |
+| `Lys868_Ionic` | Lysine xúc tác | Cầu muối |
+
+Các residue trên lấy từ tiếp xúc của sorafenib trong 4ASD; xem [bảng tương tác VEGFR2–sorafenib](https://pmc.ncbi.nlm.nih.gov/articles/PMC10436493/table/T2). Danh sách thực tế sinh tự động từ pocket, không chép tay.
+
+**Đây là chỗ protein context làm việc.** Cú lật DFG mở ra một túi kỵ nước bổ sung, và nhóm residue của túi đó **chỉ chạm tới được ở trạng thái DFG-out**. Nên `IFP_delta` trên đúng nhóm cột đó là một phép đọc trực tiếp: ligand này có với tới túi allosteric hay không. Đó chính là ranh giới type I so với type II, thứ mà fingerprint 2D phải học gián tiếp qua tương quan scaffold.
+
+**Protein context đi vào mô hình qua ba kênh**, không phải một: hệ quy chiếu residue ở trên; hai trạng thái DFG qua `IFP_delta`; và độ bền qua ensemble receptor. Thứ **không** có và **không nên** có là một vector mô tả riêng protein, kiểu ESM embedding của sequence: protein đứng yên qua 9.306 dòng nên cột đó có entropy bằng 0 và mô hình sẽ bỏ nó ở nhát cắt đầu tiên.
+
 Tính IFP cho từng pose, rồi gộp hai tầng:
 
 1. **Gộp qua pose trong cùng một receptor**: lấy max qua top-k pose, nghĩa là tương tác xuất hiện ở bất kỳ pose hợp lý nào. Ghi thêm bản trung bình có trọng số theo `CNNscore` để so.
@@ -300,18 +324,77 @@ Với IFP, hãy tăng số cột chạy GBM lên so với 15 cột của vòng t
 
 Danh sách cột độc lập nhất đáng đọc bằng mắt thường. Nếu chúng là tiếp xúc với back pocket sau gatekeeper, đó là dấu hiệu tích cực vì đó là thứ phân biệt type I với type II mà 2D không nắm được. Nếu chúng là các cột tần suất thấp ở rìa pocket, nhiều khả năng đó chỉ là nhiễu pose.
 
-## S7 — Khung đánh giá và sáu nhánh
+## S7 — Mô hình dự đoán
+
+Có hai họ mô hình, và chúng khác nhau về bản chất chứ không phải về siêu tham số. Cả hai đều đánh giá trên cùng khung CV của S7, cùng tập mid, cùng ngưỡng của S0.
+
+### Họ A — đặc trưng rời đưa vào GBDT
+
+IFP, scalar GNINA và đặc trưng 2D đưa vào HistGBM. Đây là thứ sáu nhánh ở S7 đang so. **Nó không kế thừa đầu hồi quy của GNINA**; nó chỉ dùng các số đầu ra của GNINA làm cột đặc trưng. Rẻ, nhanh, khó overfit.
+
+### Họ B — kế thừa đầu hồi quy GNINA
+
+Ba cấu hình, **chạy đúng thứ tự này**, mỗi cấu hình phải vượt cấu hình trước thì mới chạy cái sau.
+
+|  | Cấu hình | Backbone | Tham số học | Điều kiện chạy |
+| --- | --- | --- | --- | --- |
+| B1 | Zero-shot + hiệu chỉnh tuyến tính | Đóng băng | 2 | Luôn chạy đầu tiên |
+| B2 | Thay đầu hồi quy, backbone đóng băng | Đóng băng | 10³ đến 10⁵ | B1 đã có mốc |
+| B3 | Unfreeze khối conv cuối + đầu hồi quy | Một phần | 10⁶ | **Chỉ khi B2 thắng B1** |
+
+**B1 — zero-shot có hiệu chỉnh.** `CNNaffinity` đã là thang pK; hồi quy tuyến tính `pIC50 = a · CNNaffinity + b` trên train fold. Hai tham số, không huấn luyện mạng. Đây là **mốc phải vượt của cả họ B**: nếu B2 và B3 không vượt được hai tham số này thì mọi thứ phía sau là công vô ích. Hầu như không ai báo mốc này, và đó là lý do nhiều báo cáo transfer learning trông đẹp hơn thực chất.
+
+**B2 — đóng băng backbone, thay đầu.** Gắn forward hook vào tầng ngay trước lớp affinity của GNINA để lấy embedding áp chót. Mỗi ligand có nhiều embedding, một cho mỗi pose × receptor; gộp theo đúng quy tắc của S5, ra hai vector `emb_in` và `emb_out`, cộng hiệu của chúng. Đưa vào đầu hồi quy mới: **giảm chiều bằng PCA xuống 32 đến 64 rồi ridge**, hoặc một MLP một lớp ẩn có dropout. Backbone không cập nhật, nên đây là cách “mượn đầu hồi quy” an toàn về cỡ mẫu.
+
+**B3 — fine-tune khối conv cuối.** Learning rate phân tầng: đầu hồi quy khoảng 10⁻⁴, backbone khoảng 10⁻⁵.
+
+**Cảnh báo về B3, cần đọc trước khi chạy.** B3 về mặt cấu trúc là **đúng thí nghiệm đã thất bại với ResNet-18**: một 3D CNN hàng triệu tham số huấn luyện trên 7.444 mẫu, đã cho train 0,342 so với val 0,827 và không sửa được bằng regularization. Khác biệt thực sự có lợi: backbone GNINA huấn luyện trên phức protein-ligand chứ không phải ảnh ImageNet, nên đặc trưng khởi đầu đúng miền. Nhưng **rủi ro cỡ mẫu thì y hệt**. Đó là lý do B3 có điều kiện chạy.
+
+### Cách chọn giữa hai họ
+
+Không chọn bằng trực giác. Cả hai họ đưa vào cùng bảng kết quả của S7, cùng đo Δ so với nhánh A chỉ có 2D, cùng bootstrap theo cụm scaffold, cùng phân tầng theo Tanimoto và nhóm cơ chế.
+
+Một dự đoán đáng ghi trước để sau đối chiếu: họ A sẽ thắng họ B ở RMSE tổng, còn họ B nếu thắng thì thắng ở nhóm scaffold lạ. Nếu điều ngược lại xảy ra, có thứ chưa hiểu đúng và phải điều tra trước khi báo kết quả.
+
+## S7b — Giao thức huấn luyện cho họ B
+
+**Đầu vào của mạng.** Voxel grid của phức protein-ligand, một grid cho mỗi pose × receptor. Một ligand do đó sinh ra nhiều mẫu huấn luyện, không phải một. Dùng đúng kích thước grid và độ phân giải mà GNINA huấn luyện, nếu không trọng số pretrain không còn đúng nghĩa.
+
+**Bỏ hinge loss gốc của GNINA.** GNINA dùng hinge cho nhánh affinity vì tập huấn luyện của nó chứa cả pose sai, nơi ái lực đúng không xác định, nên chỉ phạt khi dự đoán quá cao. Bạn thì huấn luyện trên pose đã qua CỔNG 1 và QC strain, và nhãn pIC50 xác định cho mọi mẫu. Dùng **Huber loss** trên `y` đã chuẩn hóa.
+
+**Augmentation.** Hai nguồn, cả hai miễn phí:
+
+- **Nhiều pose mỗi ligand.** Đây là augmentation tự nhiên và có ý nghĩa vật lý, khác hẳn sinh ảnh giả.
+- **Xoay và tịnh tiến ngẫu nhiên** của libmolgrid mỗi lần lấy mẫu.
+
+**Suy luận.** Trung bình dự đoán qua mọi pose và receptor của cùng một trạng thái, rồi để đầu hồi quy gộp hai trạng thái. **Không chọn một pose rồi bỏ phần còn lại**, cùng lý do đã nêu ở S4.
+
+**Ensemble 3 đến 5 seed.** Báo cáo v1 cho thấy ba seed CNN tương quan 0,92 đến 0,93 với nhau, nên lợi ích ensemble nhỏ. Vẫn chạy, nhưng **đừng kỳ vọng ensemble cứu được một cấu hình yếu**.
+
+**Chia tập.** Early stopping trên fold validation **bên trong** từng fold CV, không trên tập val chung. Val chung chỉ dùng một lần cuối, test không chạm.
+
+**Nhắc lại từ báo cáo v1, Mục 5.6:** tiêu chí chọn checkpoint theo val RMSE tổng gộp bị nhiễu chi phối — biên giữa epoch tốt nhất và epoch nhì chỉ 0,001 đến 0,003 trong khi đổi thành phần một nhóm scaffold làm xê dịch 0,0315. Dùng macro-RMSE hoặc trung bình vài epoch cuối thay vì lấy epoch tốt nhất.
+
+**Trọng số 1/σ²** nếu nhánh hạ sàn nhiễu đã chạy. Áp cho cả hai họ để phép so sánh còn hợp lệ.
+
+**Rủi ro rò rỉ đặc biệt nghiêm trọng với B1.** Cấu hình B1 **chính là** đầu ra của GNINA. Với những chất vừa nằm trong 9.306 vừa nằm trong PDBbind, GNINA đã thấy nhãn ái lực của chính chúng lúc huấn luyện. B1 sẽ trông tốt bất thường trên nhóm đó. **Báo kết quả B1 có và không có nhóm giao**, dùng danh sách từ `leakage_report.md` của S0. B2 và B3 cũng dính, nhưng nhẹ hơn vì đầu hồi quy đã bị thay.
+
+## S8 — Khung đánh giá và sáu nhánh
 
 Đây là module quyết định câu trả lời. Thiết kế sáu nhánh, không phải hai, vì “2D so với 2D cộng 3D” không phân biệt được **3D vô ích** với **3D hữu ích nhưng bị pha loãng**. Vòng trước vướng đúng chỗ đó và đã ghi lại trong giới hạn số 6.
 
-| Nhánh | Đặc trưng | Nhánh này trả lời điều gì |
+| Nhánh | Đặc trưng đưa vào HistGBM | Vai trò |
 | --- | --- | --- |
-| A | 2D (ECFP4 + descriptor) | Baseline. Mọi Δ đo so với nhánh này |
-| B | 2D + IFP\_in + IFP\_out + IFP\_delta | Câu hỏi chính |
-| C | Chỉ IFP | IFP tự nó mạnh đến đâu, không dựa vào 2D |
-| D | 2D + IFP đã xáo trộn hàng | Đối chứng pha loãng |
-| E | 2D + phần dư của IFP sau khi hồi quy khỏi 2D | Phần độc lập có tín hiệu không |
-| F | 2D + 12 scalar GNINA | Phép dò nhạy nhất, không pha loãng |
+| A | 2D (ECFP4 2048 + 217 descriptor) | **Mô hình.** Baseline, mọi Δ đo so với nó |
+| B | 2D + IFP\_in + IFP\_out + IFP\_delta | **Mô hình.** Câu hỏi chính |
+| C | Chỉ IFP | Chẩn đoán: IFP tự nó mạnh đến đâu |
+| D | 2D + IFP đã xáo trộn hàng | Chẩn đoán: đối chứng pha loãng |
+| E | 2D + phần dư của IFP sau khi hồi quy khỏi 2D | Chẩn đoán: phần độc lập có tín hiệu không |
+| F | 2D + 12 scalar GNINA | **Mô hình.** Phép dò nhạy nhất, không pha loãng |
+
+**Sáu nhánh làm hai việc khác nhau, đừng đọc chúng như sáu ứng viên ngang hàng.** Chỉ A, B và F là **mô hình có thể đem dùng**. C, D và E là **công cụ chẩn đoán** để trả lời câu hỏi “vì sao”: bạn sẽ không bao giờ triển khai một mô hình chạy trên IFP đã xáo trộn. Bảng kết quả phải tách hai nhóm này ra, không xếp chung một cột hạng.
+
+**Họ B vào cùng bảng này.** B1, B2 và B3 của S7 không chạy HistGBM và không nhận vector phẳng — chúng nhận voxel grid của phức protein-ligand. Nhưng chúng sinh dự đoán out-of-fold trên **đúng các fold đó và đúng tập mid đó**, nên Δ so với nhánh A tính được y hệt và đứng chung một bảng. Tổng cộng có sáu nhánh họ A cộng ba cấu hình họ B, trong đó **sáu ứng viên thật**: A, B, F, B1, B2, B3.
 
 **Cách đọc.** ΔB là con số thô. **ΔB − ΔD là ước lượng tín hiệu đã trừ pha loãng**, và đây mới là đại lượng cần diễn giải. Nếu ΔD ≈ ΔB ≈ +0,02, toàn bộ mức gây hại là pha loãng và kết luận đúng là “3D trung tính, nhồi vào GBM thì hại”, khác hẳn “3D vô ích”. Nếu ΔF < 0 trong khi ΔB > 0, tín hiệu có thật nhưng biểu diễn đầy đủ quá thưa để khai thác.
 
@@ -335,7 +418,7 @@ Giả thuyết IFP đưa ra một **dự đoán kiểm định được**: lợi
 
 **Đầu ra.** `reports/s7_results.md` với bảng Δ và CI cho sáu nhánh, bảng phân tầng, `predictions_oof.csv`, và phán quyết đối chiếu với `config/thresholds.yaml`.
 
-## S8 — Báo cáo và kỷ luật
+## S9 — Báo cáo và kỷ luật
 
 Giữ đúng khuôn của báo cáo v1, vì khuôn đó làm việc tốt.
 
@@ -347,6 +430,26 @@ Giữ đúng khuôn của báo cáo v1, vì khuôn đó làm việc tốt.
 - **Test chỉ chạm một lần**, và chỉ sau khi S7 đã chốt phán quyết trên CV. Ghi vào `reports/test_set_log.md`.
 
 Thêm một test kiểu `make check` cho pipeline này: khẳng định residue hinge và gatekeeper ánh xạ về cùng số UniProt ở mọi receptor; khẳng định mọi nhánh S7 đánh giá trên cùng tập mid; khẳng định không có scaffold nào nằm ở hai fold.
+
+## Đường suy luận cho chất mới
+
+Đây là thứ biến pipeline từ một thí nghiệm thành một công cụ dùng được. Nó phải tái sử dụng **đúng** các hàm của S2, S4 và S5, không viết lại; một khác biệt nhỏ trong chuẩn hóa hay tautomer giữa lúc huấn luyện và lúc dùng sẽ làm lệch dự đoán mà không báo lỗi.
+
+**Các bước.** SMILES → chuẩn hóa, tautomer, protonation (hàm của S2) → conformer → dock vào cả hai ensemble (cấu hình của S4) → lọc strain (S5) → IFP, scalar hoặc embedding (S5) → mô hình → pIC50 kèm khoảng bất định.
+
+**Khoảng bất định, ghép từ ba nguồn.** Độ phân tán qua các seed trong ensemble; `CNNvariance` của GNINA; và độ phân tán của dự đoán qua các receptor trong cùng một trạng thái. Nguồn thứ ba đáng giá nhất: nó nói pose có bền qua các cấu hình side chain không.
+
+**Miền áp dụng — bắt buộc có, không phải tùy chọn.** Bảng 15 của báo cáo v1 cho thấy sai số tăng đơn điệu và trơn khi Tanimoto tới train giảm, từ 0,696 ở nhóm gần nhất lên 1,000 ở nhóm xa nhất, **không có ngưỡng**. Nghĩa là không có ranh giới sạch, chỉ có độ tin cậy giảm dần. Trả về cùng dự đoán:
+
+- Tanimoto ECFP4 lớn nhất tới train, và sai số kỳ vọng ứng với ngũ phân vị đó đo trên CV.
+- Cờ `dock_failed`, và cờ số pose còn lại sau khi lọc strain.
+- Cờ PAINS.
+
+**Hai cảnh báo phải in ra cùng mỗi dự đoán.** Thứ nhất: sàn nhiễu nhãn là 0,683 log, nên khoảng bất định **không bao giờ hẹp hơn chỉ số đó**, dù mô hình tự tin đến đâu. Thứ hai: mô hình co về trung bình — hệ số tin cậy lý thuyết chỉ khoảng 0,61 — nên chất rất mạnh sẽ bị dự đoán thấp và chất rất yếu bị dự đoán cao, **một cách có hệ thống và không thể tránh**. Bảng 12 của v1 cho thấy hơn một nửa độ co này là tối ưu, không phải lỗi. Ai dùng mô hình để xếp hạng hit cần biết điều này.
+
+**Đóng gói.** Một dự đoán chỉ tái lập được nếu kèm: file receptor đã chuẩn bị và `residue_map.csv`, `config/pipeline.yaml`, trọng số mô hình, `features/provenance.csv`, và phiên bản của GNINA, RDKit, ProLIF cùng bộ quy tắc tautomer. Thứ tự cột IFP phải cố định theo provenance, không dựng lại từ dữ liệu mới: một chất mới có thể chạm residue mà toàn bộ train chưa chạm, và nếu sinh cột theo dữ liệu mới thì vector lệch chiều.
+
+**Chi phí mỗi chất.** Chủ yếu là docking: số receptor × exhaustiveness. Ước lượng từ S4 rồi ghi vào README, vì đây là con số quyết định mô hình có dùng được cho sàng lọc quy mô lớn hay chỉ cho vài chục chất ứng viên.
 
 ## Nhánh song song: hạ sàn nhiễu
 
