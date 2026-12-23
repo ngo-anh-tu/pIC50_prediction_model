@@ -104,6 +104,39 @@ Tách `docking/` khỏi `features/` vì pose thô rất nặng và chỉ dùng m
 ma trận đặc trưng thì đọc đi đọc lại ở S6 và S7. `clean-derived` xóa được
 `features/` mà giữ `docking/`, nên sửa cách gộp IFP không phải dock lại.
 
+## Từng file trong `src/` ghi ra cái gì
+
+Mỗi module là một CLI chạy độc lập, chỉ đọc đầu ra của stage trước.
+
+| File | Làm gì | Ghi ra |
+| --- | --- | --- |
+| `s0_audit.py` | σ sàn nhiễu, baseline 2D, suy ngưỡng, kiểm kê co-crystal, rò rỉ GNINA, trùng lặp vắt split | `data/audit/audit.json`, `cocrystal_set.csv`, `reports/leakage_report.md`, ghi đè khối `decision` của `thresholds.yaml` |
+| `s1_prep_receptors.py` | Chọn ensemble hai trạng thái DFG, dò offset numbering → UniProt, dựng hộp docking | `receptors/residue_map.csv`, `offsets.csv`, `metadata.csv`, `box.json`, `{dfg_in,dfg_out}/*.pdbqt` |
+| `s2_prep_ligands.py` | Chuẩn hóa, tautomer, protonation, conformer, cờ PAINS | `ligands/prepared.sdf`, `prep_log.csv`, `flags.csv`, `prep_stats.json` |
+| `s3_redock_gate.py` | **CỔNG 1**: RMSD redock có hiệu chỉnh đối xứng, chọn tiêu chí pose bằng dữ liệu, đo độ lệch hai nhánh | `reports/gate1.md` — **phán quyết** `dat` / `dat_mot_phan` / `khong_dat` |
+| `s4_dock.py` | Docking sản xuất cả hai trạng thái, pilot ước lượng thời gian | `docking/poses/<mid>/*.sdf`, `scores.parquet`, `failures.csv`, `pilot_stats.json` |
+| `s5_features.py` | IFP theo numbering UniProt, scalar GNINA, QC strain | `features/ifp_{in,out,delta}.parquet`, `gnina_scalars.parquet`, `qc_strain.csv`, `provenance.csv` |
+| `s6_redundancy_gate.py` | **CỔNG 2**: R² dự báo từng cột IFP từ 2D trên holdout scaffold | `reports/gate2.md`, `features/gate2_r2.json` — **phán quyết** 4 mức |
+| `s7_model_a.py` | Họ A: sáu cấu hình đặc trưng A–F → HistGBM, 3 seed, 5 fold | `reports/predictions_oof_a.csv`, `s7_model_a.json` (RMSE thô + `fold_fingerprint`) |
+| `s7_model_b.py` | Họ B: B1 → B2 → B3 kèm cổng thứ tự | `reports/predictions_oof_b.csv`, `s7_model_b.json` (trạng thái + lý do từng cấu hình) |
+| `s8_evaluate.py` | Δ + CI bootstrap cụm scaffold, ΔB − ΔD, phân tầng, chỉ số phụ | `reports/s8_results.md`, `s8_results.json`, `predictions_oof.csv` — **phán quyết** |
+| `s9_report.py` | Sổ giả thuyết H39–H50, trạng thái stage, bắt file 0 byte, ghi nhận chạm test | `reports/hypotheses.md`, `test_set_log.md` |
+| `s9_infer.py` | Dự đoán chất mới, miền áp dụng, kiểm tra đóng gói, chi phí mỗi chất | `models/production_a.joblib`, CSV dự đoán (pIC50 ± bất định, Tanimoto, cờ) |
+
+### File dùng chung — không chạy độc lập
+
+| File | Làm gì | Trả về |
+| --- | --- | --- |
+| `common.py` | Hợp đồng chung: chuẩn hóa phân tử, `load_train_frame()`, bộ chia CV, bootstrap cụm, metrics, thang ba mốc, manifest | `StandardResult`, `TrainFrame` (+ `fold_fingerprint`), `BootstrapResult`, `MANIFEST.json` |
+| `docking_engine.py` | Lớp trừu tượng engine: dò gnina/smina/vina, dựng lệnh, đọc điểm số từ SDF | `(tên engine, binary)`, `Pose`, list dict điểm số, `reports/engine_status.md` |
+| `receptor_tools/dfg_state.py` | Phân loại DFG-in/out bằng hình học Dunbrack 2019, đối chiếu KLIFS | dict `{dfg_state, d1, d2, offset, klifs}` mỗi file PDB |
+| `receptor_tools/fetch_rcsb.py` | Tải cấu trúc + metadata từ RCSB, có retry và kiểm tra nội dung | file `.pdb` trong `data/raw/pdb/`, dict thông tin entry |
+
+**Hai mắt xích quan trọng nhất.** `common.load_train_frame()` là nguồn fold **duy
+nhất** cho cả hai họ ở S7 và cho S8 — lệch chỗ này thì bảng kết quả vẫn in ra đẹp
+nhưng hai cột Δ đo hai đại lượng khác nhau. `features/provenance.csv` của S5 là thứ
+cố định thứ tự cột IFP, cả lúc huấn luyện lẫn lúc suy luận.
+
 ## Hai họ mô hình, khác nhau về bản chất
 
 Không phải hai bộ siêu tham số. Họ A **dùng các số đầu ra của GNINA làm cột đặc
